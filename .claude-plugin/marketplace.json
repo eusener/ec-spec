@@ -1,0 +1,5 @@
+{
+  "name": "claude-spec",
+  "owner": { "name": "eusener" },
+  "plugins": [{ "name": "spec", "source": "./mods/spec" }]
+}
