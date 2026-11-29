@@ -1,8 +1,12 @@
 # claude-spec
 
-Painel lateral neon para o OpenSpec e uma extensão das skills `openspec-*`: toda change nasce com um `INTENT.md` e passa por uma revisão elephant-goldfish antes da implementação.
+Painel lateral para o OpenSpec, nas cores do tema do Omarchy, e uma extensão das skills `openspec-*`: toda change nasce com um `INTENT.md` e passa por uma revisão elephant-goldfish antes da implementação.
 
 O nome técnico é `spec`, porque o Claude Code reserva o prefixo `claude-` para plugins da Anthropic. O cabeçalho do painel mostra `claude-spec` e a versão do `plugin.json`.
+
+## Cores
+
+As cores seguem o tema do Omarchy em uso, lidas de `~/.local/state/omarchy/current/theme/colors.toml`. O mod confere `theme.generation` a cada 2 segundos, então trocar de tema repinta o painel e a linha de status sem reiniciar a sessão. Fora do Omarchy (ou com um tema sem `background` e `foreground`), fica a paleta neon.
 
 ## Painel
 

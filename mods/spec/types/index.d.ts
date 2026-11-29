@@ -73,12 +73,37 @@ export type View = {
   busy: string
 }
 
+/** The colors the pane paints with, from the Omarchy theme (neon without one). */
+export type PaletteName =
+  | 'cyan'
+  | 'pink'
+  | 'green'
+  | 'yellow'
+  | 'orange'
+  | 'purple'
+  | 'red'
+  | 'muted'
+  | 'ink'
+  | 'surface'
+  | 'text'
+
+export type Palette = Record<PaletteName, string>
+
+/** What the last look came from: `generation` is '' for the neon fallback. */
+export type ThemeInfo = {
+  generation: string
+  name: string
+  isDark: boolean
+  palette: Palette
+}
+
 declare module 'claude-code' {
   interface PluginState {
     'spec': {
       view: Shaped<View>
       project: Shaped<Project>
       activity: Shaped<Activity>
+      theme: Shaped<ThemeInfo>
     }
   }
 }

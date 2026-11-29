@@ -1,8 +1,18 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register, ThemeSetArgs } from 'claude-code'
+import type { EngineInterface, Register } from 'claude-code'
 
-import type { Activity, Artifact, Change, Project, Review, Tab, Task, View } from '../types'
-import { makeColors } from './make-colors.js'
+import type {
+  Activity,
+  Artifact,
+  Change,
+  Palette,
+  Project,
+  Review,
+  Tab,
+  Task,
+  View,
+} from '../types'
+import { NEON_PALETTE, NEON_THEME, currentGeneration, loadTheme, lookOf } from './omarchy-theme.js'
 
 type Engine = EngineInterface
 
@@ -16,17 +26,28 @@ const MAX_TASK_ROWS = 40
 const MAX_OPEN_QUESTIONS = 4
 const BAR = 10
 
-// The neon palette, shared with claude-ide. Raw colors: the terminal draws
-// them as written.
-const CYAN = '#00f0ff'
-const PINK = '#ff2bd6'
-const GREEN = '#39ff14'
-const YELLOW = '#ffe600'
-const ORANGE = '#ff9e3d'
-const PURPLE = '#b388ff'
-const RED = '#ff3864'
-const MUTED = '#7a80a8'
-const INK = '#0b0b16'
+// The palette, the Omarchy theme's colors (neon without one), shared with
+// claude-ide. Raw colors: the terminal draws them as written. Each drawing
+// seats them from the `theme` atom.
+let CYAN = NEON_PALETTE.cyan
+let PINK = NEON_PALETTE.pink
+let GREEN = NEON_PALETTE.green
+let YELLOW = NEON_PALETTE.yellow
+let ORANGE = NEON_PALETTE.orange
+let PURPLE = NEON_PALETTE.purple
+let RED = NEON_PALETTE.red
+let MUTED = NEON_PALETTE.muted
+let INK = NEON_PALETTE.ink
+
+const usePalette = (palette: Palette): Palette => {
+  ;({ cyan: CYAN, pink: PINK, green: GREEN, yellow: YELLOW, orange: ORANGE } = palette)
+  ;({ purple: PURPLE, red: RED, muted: MUTED, ink: INK } = palette)
+  return palette
+}
+
+/** Seats the palette of the theme in use; a change of it redraws the reader. */
+const seatPalette = async ($: Engine): Promise<Palette> =>
+  usePalette((await read($, theme)).palette)
 
 // Nerd Font glyphs, written as escapes so no editor mangles them.
 const ICON = {
@@ -65,6 +86,32 @@ const project = atom({ plugin: 'spec', key: 'project' } as const, EMPTY_PROJECT,
 const activity = atom({ plugin: 'spec', key: 'activity' } as const, EMPTY_ACTIVITY, {
   shape: 'activity-1',
 })
+const theme = atom({ plugin: 'spec', key: 'theme' } as const, NEON_THEME, {
+  shape: 'theme-1',
+})
+
+// How often the Omarchy theme is looked at: one tiny file, so a switch shows fast.
+const THEME_MS = 2000
+
+/**
+ * Follows the Omarchy theme: on a new generation, reads its colors, repaints
+ * the desktop look and redraws what reads the palette. `isForced` repaints
+ * even when the generation is the one stored (a new session's first look).
+ */
+const followTheme = async ($: Engine, isForced = false) => {
+  const generation = await currentGeneration($)
+  const stored = await read($, theme)
+  if (!isForced && generation === stored.generation) {
+    return
+  }
+  const next = await loadTheme($, generation)
+  await update($, theme, () => next)
+  try {
+    await $.theme.set(lookOf(next))
+  } catch (error) {
+    $.ui.log(`${PLUGIN}: ${String(error)}`, { to: 'debug' })
+  }
+}
 
 let isRefreshing = false
 let isRefreshAgain = false
@@ -423,26 +470,6 @@ export const changeOfCall = (tool: string, input: Record<string, unknown>): Acti
   return { change, what, at: Date.now() }
 }
 
-const NEON = makeColors({
-  label: 'Neon',
-  only: 'dark',
-  roles: { accent: CYAN, danger: RED, success: GREEN, warning: YELLOW, pro: PINK },
-  dark: {
-    gray: {
-      anchors: {
-        'surface-0': '#0b0b16',
-        'surface-1': '#11112a',
-        'surface-2': '#161636',
-        'surface-3': '#1a1a3e',
-        'text-primary': '#eef0ff',
-        'text-secondary': '#c3c8f0',
-        'text-muted': '#9aa0d0',
-      },
-    },
-    git: { added: GREEN, removed: RED, modified: YELLOW, merged: PURPLE },
-  },
-})
-const LOOK: ThemeSetArgs = { colors: NEON.theme }
 
 const openPane = ($: Engine, isFocusAsked = false) =>
   $.ui.open({
@@ -511,16 +538,13 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({
       name: 'spec',
-      description: 'Abre ou fecha o painel neon do OpenSpec (changes, tarefas, dependências)',
+      description: 'Abre ou fecha o painel do OpenSpec (changes, tarefas, dependências)',
     })
 
-    try {
-      // Desktop and mobile paint the look; the terminal gets its neon from
-      // the pane and the status line.
-      await $.theme.set(LOOK)
-    } catch (error) {
-      $.ui.log(`${PLUGIN}: ${String(error)}`, { to: 'debug' })
-    }
+    // Desktop and mobile paint the look; the terminal gets the theme's colors
+    // from the pane and the status line.
+    await followTheme($, true)
+    $.clock.every(THEME_MS, () => void followTheme($))
     await patch($, { busy: '', armed: '' })
     void (async () => {
       await refresh($)
@@ -592,6 +616,7 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'StatusLine' }, async ($, e, next) => {
     const { Box, Text } = $.ui.resolve(e)
+    await seatPalette($)
     const state = await read($, project)
     const now = await read($, activity)
     const beneath = await next(e)
@@ -629,6 +654,7 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Text, Button, Input, Progress } = $.ui.resolve(e)
+    await seatPalette($)
     const chosen = await read($, view)
     const state = await read($, project)
     const now = await read($, activity)
