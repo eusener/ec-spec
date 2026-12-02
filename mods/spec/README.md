@@ -19,7 +19,12 @@ As cores seguem o tema do Omarchy em uso, lidas de `~/.local/state/omarchy/curre
   - um cadeado quando depende de uma change ainda não concluída.
 
   Embaixo ficam as ações da change selecionada e o campo para propor uma nova.
-- **Detalhe**: o objetivo do INTENT.md, as dependências, a barra de progresso, os artefatos com suas dependências (`tasks ⇐ specs, design`), a revisão com as perguntas abertas e as tarefas (seções concluídas ficam recolhidas).
+- **Detalhe**: o objetivo do INTENT.md, as dependências, a barra de progresso, os artefatos com suas dependências (`tasks ⇐ specs, design`), a revisão com as perguntas abertas e as tarefas (seções concluídas ficam recolhidas). Tocar numa linha de artefato que já tem arquivo (intent, proposal, specs, design, tasks, review) abre o arquivo na aba Arquivos; `specs` com mais de uma capability abre a lista.
+- **Arquivos**: os arquivos de planejamento da change selecionada, na ordem do fluxo: `INTENT.md`, `proposal.md`, cada `specs/<capability>/spec.md` (aparece como `spec · <capability>`), `design.md`, `tasks.md` e `REVIEW.md`. Só entram os que existem; links simbólicos e capabilities com nome fora de `[a-z0-9][a-z0-9._-]*` ficam de fora. Tocar num arquivo mostra o Markdown renderizado, relido do disco a cada atualização do painel. Acima de 90 000 caracteres o texto aparece cortado, com aviso, e só pode ser editado no Helix. No arquivo aberto:
+  - **helix** abre o arquivo no Helix. Dentro do herdr, num pane em zoom que fecha quando o Helix sai; fora dele, no terminal padrão (`xdg-terminal-exec`). Ao sair, o painel relê o arquivo. O mesmo arquivo não abre duas vezes.
+  - **editar aqui** troca a leitura por um campo com o texto. **Enter grava**: é a regra do campo de texto do Claude Code. Quebre linha como no prompt do Claude Code (`\` seguido de Enter, ou shift+Enter onde o terminal o envia). Gravar um texto igual ao do disco não grava nada; o fim de linha (CRLF só quando o arquivo inteiro usava CRLF) e a quebra final do arquivo são mantidos. Enquanto a edição está aberta, trocar de change, de arquivo ou de aba é recusado com aviso, e as teclas de letra vão para o campo; **cancelar** sai sem gravar.
+  - Se o arquivo mudou no disco depois que a edição começou (o Claude escreveu nele, por exemplo), uma linha avisa, e Enter não grava: o campo fica com o seu texto e aparecem **sobrescrever** (grava o seu texto), **recarregar** (troca pelo texto do disco) e **cancelar**.
+  - **reconciliar (n)** aparece, na aba Arquivos e no Detalhe, depois que um arquivo da change muda por uma edição feita pelo painel (edição rápida gravada ou Helix fechado com o texto diferente). Só quando tocado ele pede ao Claude a skill `openspec-update-change`, citando os arquivos editados, para os outros artefatos e o INTENT.md acompanharem. Cada change guarda as suas pendências.
 - **Deps**: para cada change, o que ela espera (`⇐`, com o estado: arquivada, em andamento, não encontrada) e o que ela bloqueia (`⇒`). Também mostra a ordem sugerida de execução (com aviso de ciclo), as capabilities tocadas por mais de uma change (risco de conflito) e o grafo de artefatos da change selecionada.
 
 Ações (sempre sobre a change selecionada):
@@ -30,6 +35,7 @@ Ações (sempre sobre a change selecionada):
 | revisar | pede a skill `spec:review` (revisão elephant-goldfish) |
 | validar | roda `openspec validate` e mostra o resultado num aviso |
 | arquivar | pede um segundo toque e então a skill `openspec-archive-change` |
+| reconciliar | depois de editar arquivos da change pelo painel, pede a skill `openspec-update-change` citando esses arquivos |
 | nova change | o texto do campo vai para a skill `openspec-propose`, que agora começa pelo INTENT.md |
 
 ## Atalhos
@@ -39,6 +45,7 @@ Rode `scripts/install-keybindings.sh` na raiz do repositório. Ele junta os bind
 | Tecla | Faz |
 | --- | --- |
 | `alt+5` / `alt+6` / `alt+7` | abas Changes / Detalhe / Deps (de novo na aba aberta: dá o foco ao painel) |
+| `a` (com o foco no painel) | aba Arquivos; ela não tem `alt+` próprio, e também abre pelo clique na aba ou pelas linhas do Detalhe |
 | `alt+i` / `alt+k` | sobe / desce a change selecionada |
 | `alt+x` | executar |
 | `alt+v` | revisar (elephant-goldfish) |
@@ -47,7 +54,7 @@ Rode `scripts/install-keybindings.sh` na raiz do repositório. Ele junta os bind
 | `alt+q` | atualiza |
 | `alt+9` | dá o foco do teclado ao painel; `esc` devolve |
 
-Com o foco no painel, as mesmas teclas funcionam sem o alt (`5` `6` `7` `i` `k` `x` `v` `z` `q`, e `n` para nova change).
+Com o foco no painel, as mesmas teclas funcionam sem o alt (`5` `6` `7` `i` `k` `x` `v` `z` `q`, `n` para nova change e `a` para Arquivos). Durante a edição rápida de um arquivo essas teclas ficam desligadas, para irem ao campo.
 
 Um mod não tem tecla própria. Por isso cada atalho usa uma ação do Claude Code que só faz efeito dentro de um diálogo dele: `/usage`, `/plugin` e o seletor de modelo. Com um desses diálogos aberto, a tecla volta a fazer o papel original. Nenhum atalho ocupa um padrão do Claude Code (`alt+j`, `alt+o`, `alt+p`, `alt+t` e `alt+w` continuam iguais) nem os do claude-ide, então os dois painéis podem ficar abertos juntos.
 
@@ -72,4 +79,4 @@ Skills e agente novos:
 
 `depends_on` no INTENT.md aceita `[a, b]` ou uma lista YAML, com os nomes das changes como aparecem em `openspec list`. Uma dependência arquivada conta como satisfeita.
 
-Requisitos: o CLI `openspec` no PATH e uma Nerd Font no terminal.
+Requisitos: o CLI `openspec` no PATH e uma Nerd Font no terminal. Para a ação helix da aba Arquivos, o `hx` (Helix) e, para o modal em zoom, o `herdr`; sem eles, a leitura e a edição rápida continuam funcionando.

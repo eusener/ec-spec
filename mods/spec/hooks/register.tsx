@@ -5,6 +5,7 @@ import type {
   Activity,
   Artifact,
   Change,
+  Doc,
   Palette,
   Project,
   Review,
@@ -25,6 +26,11 @@ const RUNNING_MS = 5 * 60 * 1000
 const MAX_TASK_ROWS = 40
 const MAX_OPEN_QUESTIONS = 4
 const BAR = 10
+// The Markdown element draws 100000 characters at most: past this, cut and no quick edit.
+const MAX_DOC_CHARS = 90000
+// A Helix pane left open longer than this is no longer watched.
+const HELIX_MAX_MS = 12 * 60 * 60 * 1000
+const HELIX_POLL_MS = 1500
 
 // The palette, the Omarchy theme's colors (neon without one), shared with
 // claude-ide. Raw colors: the terminal draws them as written. Each drawing
@@ -72,17 +78,34 @@ const ICON = {
   bolt: '',
   cross: '',
   valid: '',
+  file: '\uf15c',
+  edit: '\uf044',
+  back: '\uf060',
+  sync: '\uf021',
 } as const
 
-const EMPTY_VIEW: View = { tab: 'changes', selected: '', armed: '', busy: '' }
+const EMPTY_VIEW: View = {
+  tab: 'changes',
+  selected: '',
+  armed: '',
+  busy: '',
+  file: '',
+  editing: false,
+  editBase: '',
+  editConflict: false,
+  draft: '',
+  reconcile: {},
+}
+const EMPTY_DOC: Doc = { change: '', file: '', text: '', hash: '' }
 const EMPTY_PROJECT: Project = { isProject: false, root: '', changes: [], archived: [], error: '' }
 const EMPTY_ACTIVITY: Activity = { change: '', what: '', at: 0 }
 
 // Change a tag when its value's fields change: a reload keeps what was stored.
-const view = atom({ plugin: 'spec', key: 'view' } as const, EMPTY_VIEW, { shape: 'view-1' })
+const view = atom({ plugin: 'spec', key: 'view' } as const, EMPTY_VIEW, { shape: 'view-2' })
 const project = atom({ plugin: 'spec', key: 'project' } as const, EMPTY_PROJECT, {
-  shape: 'project-1',
+  shape: 'project-2',
 })
+const doc = atom({ plugin: 'spec', key: 'doc' } as const, EMPTY_DOC, { shape: 'doc-1' })
 const activity = atom({ plugin: 'spec', key: 'activity' } as const, EMPTY_ACTIVITY, {
   shape: 'activity-1',
 })
@@ -124,12 +147,14 @@ let versionRead: Promise<string> | undefined
 // None of them is one claude-ide borrows, so both panes can be open at once.
 // `hotkey` is the bare key that presses the same button once the pane holds
 // the keyboard.
-type Key = { chord: string; action: string; hotkey?: string; label: string }
+type Key = { chord: string; action?: string; hotkey?: string; label: string }
 
 export const KEYS = {
   changes: { chord: '5', action: 'settings:periodDay', hotkey: '5', label: 'changes' },
   detail: { chord: '6', action: 'settings:periodWeek', hotkey: '6', label: 'detalhe' },
   deps: { chord: '7', action: 'settings:sortByTokens', hotkey: '7', label: 'deps' },
+  // No chord of its own: the tab button, `a` once focused, or the Detail rows.
+  files: { chord: '', hotkey: 'a', label: 'arquivos' },
   up: { chord: 'i', action: 'settings:search', hotkey: 'i', label: 'sobe' },
   down: { chord: 'k', action: 'settings:retry', hotkey: 'k', label: 'desce' },
   apply: { chord: 'x', action: 'plugin:install', hotkey: 'x', label: 'executar' },
@@ -339,6 +364,110 @@ export const buildOrder = (changes: readonly Change[]): { order: string[]; cycle
   return { order, cycle: [] }
 }
 
+// ── Planning files ──────────────────────────────────────────────────────────
+
+type Entry = { name: string; kind: string; isLink?: boolean }
+
+const CAPABILITY = /^[a-z0-9][a-z0-9._-]*$/
+const isPlainFile = (entries: readonly Entry[], name: string): boolean =>
+  entries.some(entry => entry.name === name && entry.kind === 'file' && entry.isLink !== true)
+const isPlainDir = (entry: Entry): boolean => entry.kind === 'dir' && entry.isLink !== true
+
+/**
+ * The planning files a change holds, relative to its folder, in the flow's
+ * order. Links and capabilities with odd names are left out, so nothing the
+ * pane writes can lead outside the change.
+ */
+export const planningFiles = (
+  root: readonly Entry[],
+  specs: readonly Entry[],
+  capabilities: Readonly<Record<string, readonly Entry[]>>,
+): string[] => {
+  const has = (name: string) => (isPlainFile(root, name) ? [name] : [])
+  const hasSpecs = root.some(entry => entry.name === 'specs' && isPlainDir(entry))
+  const specFiles = !hasSpecs
+    ? []
+    : specs
+        .filter(entry => isPlainDir(entry) && CAPABILITY.test(entry.name))
+        .map(entry => entry.name)
+        .sort()
+        .filter(name => isPlainFile(capabilities[name] ?? [], 'spec.md'))
+        .map(name => `specs/${name}/spec.md`)
+
+  return [
+    ...has('INTENT.md'),
+    ...has('proposal.md'),
+    ...specFiles,
+    ...has('design.md'),
+    ...has('tasks.md'),
+    ...has('REVIEW.md'),
+  ]
+}
+
+/** The absolute path of a planning file of the change, or nothing for any other. */
+export const resolveFile = (change: Pick<Change, 'root' | 'files'>, file: string): string | undefined =>
+  file !== '' && change.files.includes(file) ? `${change.root}/${file}` : undefined
+
+/** djb2 over the text: cheap, and enough to tell a file changed. */
+export const hashText = (text: string): string => {
+  let hash = 5381
+
+  for (let at = 0; at < text.length; at++) {
+    hash = ((hash << 5) + hash + text.charCodeAt(at)) | 0
+  }
+
+  return (hash >>> 0).toString(16)
+}
+
+/** The text an edit field holds: lines joined by `\n` alone. */
+export const forField = (text: string): string => text.replace(/\r\n?/g, '\n')
+
+/**
+ * What saving `typed` over `original` writes: CRLF when every break of the
+ * original was one, and the final break kept when the original had it.
+ */
+export const toSave = (original: string, typed: string): string => {
+  let text = forField(typed)
+
+  if (original.endsWith('\n') && !text.endsWith('\n')) {
+    text += '\n'
+  }
+  const breaks = original.match(/\r?\n/g) ?? []
+  const isCrlf = breaks.length > 0 && breaks.every(one => one === '\r\n')
+
+  return isCrlf ? text.replace(/\n/g, '\r\n') : text
+}
+
+/** How the Files tab names a file: a spec by its capability. */
+export const fileLabel = (file: string): string => {
+  const capability = /^specs\/(.+)\/spec\.md$/.exec(file)?.[1]
+
+  return capability === undefined ? file : `spec · ${capability}`
+}
+
+const listOr = async ($: Engine, path: string): Promise<Entry[]> => {
+  try {
+    return (await $.fs.list(path)) ?? []
+  } catch {
+    return []
+  }
+}
+
+const listPlanningFiles = async ($: Engine, root: string): Promise<string[]> => {
+  const top = await listOr($, root)
+  const hasSpecs = top.some(entry => entry.name === 'specs' && isPlainDir(entry))
+  const specs = hasSpecs ? await listOr($, `${root}/specs`) : []
+  const capabilities = Object.fromEntries(
+    await Promise.all(
+      specs
+        .filter(entry => isPlainDir(entry) && CAPABILITY.test(entry.name))
+        .map(async entry => [entry.name, await listOr($, `${root}/specs/${entry.name}`)] as const),
+    ),
+  )
+
+  return planningFiles(top, specs, capabilities)
+}
+
 type Listed = { name?: string; completedTasks?: number; totalTasks?: number; lastModified?: string; status?: string }
 type Status = {
   changeName?: string
@@ -348,6 +477,174 @@ type Status = {
   artifacts?: { id?: string; status?: string; requires?: string[] }[]
   artifactPaths?: Record<string, { existingOutputPaths?: string[] }>
 }
+
+/** Reads the planning file of a change into `doc`; false (and a toast) when it is not one. */
+const loadDoc = async ($: Engine, change: Change, file: string): Promise<boolean> => {
+  const path = resolveFile(change, file)
+  const text = path === undefined ? undefined : await readText($, path)
+
+  if (text === undefined) {
+    $.ui.toast(`${ICON.warn} ${file} não existe mais`)
+
+    return false
+  }
+  await update($, doc, () => ({ change: change.name, file, text, hash: hashText(text) }))
+
+  return true
+}
+
+/**
+ * Keeps the open file in step with the disk, and drops the reconcile marks of
+ * changes no longer active. A file that is gone sends the tab back to its list.
+ */
+const syncDoc = async ($: Engine, state: Project): Promise<void> => {
+  const names = new Set(state.changes.map(change => change.name))
+  const chosen = await read($, view)
+
+  if (Object.keys(chosen.reconcile).some(name => !names.has(name))) {
+    await update($, view, current => ({
+      ...current,
+      reconcile: Object.fromEntries(Object.entries(current.reconcile).filter(([name]) => names.has(name))),
+    }))
+  }
+  const shown = await read($, doc)
+
+  if (shown.file === '') {
+    return
+  }
+  const change = state.changes.find(one => one.name === shown.change)
+  const path = change === undefined ? undefined : resolveFile(change, shown.file)
+  const text = path === undefined ? undefined : await readText($, path)
+
+  if (text === undefined) {
+    await update($, doc, () => EMPTY_DOC)
+    await update($, view, current =>
+      current.file === shown.file
+        ? { ...current, file: '', editing: false, editConflict: false, editBase: '', draft: '' }
+        : current,
+    )
+    $.ui.toast(`${ICON.warn} ${shown.file} não existe mais`)
+
+    return
+  }
+  const hash = hashText(text)
+
+  if (hash !== shown.hash) {
+    await update($, doc, () => ({ ...shown, text, hash }))
+  }
+}
+
+/** Marks a file of a change as edited from the pane, once. */
+const addReconcile = ($: Engine, change: string, file: string): Promise<View> =>
+  update($, view, current => {
+    const files = current.reconcile[change] ?? []
+
+    return files.includes(file) ? current : { ...current, reconcile: { ...current.reconcile, [change]: [...files, file] } }
+  })
+
+const shellQuote = (text: string): string => `'${text.replaceAll("'", `'\\''`)}'`
+
+const failed = ($: Engine, what: string, ran: Ran): boolean => {
+  if (ran.exitCode === 0) {
+    return false
+  }
+  $.ui.toast(`${ICON.warn} ${what}: ${firstLine(ran.stderr || ran.stdout) || `saiu com ${ran.exitCode}`}`)
+
+  return true
+}
+
+// The files open in Helix right now, so one is not opened twice.
+const helixOpen = new Set<string>()
+
+/**
+ * Opens the file in Helix, as claude-ide does: a herdr pane zoomed over the
+ * tab that closes itself when Helix exits, or the desktop's terminal outside
+ * herdr. `onClosed` runs once the editor is gone.
+ */
+export const openHelix = async (
+  $: Engine,
+  cwd: string,
+  path: string,
+  onClosed: () => Promise<void>,
+): Promise<void> => {
+  if (helixOpen.has(path)) {
+    $.ui.toast(`${ICON.warn} já aberto no Helix`)
+
+    return
+  }
+  if ((await run($, ['sh', '-c', 'command -v hx'], cwd)).exitCode !== 0) {
+    $.ui.toast(`${ICON.warn} Helix (hx) não encontrado`)
+
+    return
+  }
+  helixOpen.add(path)
+  let isClosed = false
+  const close = async () => {
+    if (isClosed) {
+      return
+    }
+    isClosed = true
+    helixOpen.delete(path)
+    await onClosed()
+  }
+  const herdrPane = await $.env.get('HERDR_PANE_ID')
+
+  if (herdrPane === undefined || herdrPane === '') {
+    void (async () => {
+      try {
+        for await (const _ of $.process.spawn({ argv: ['xdg-terminal-exec', 'hx', path], cwd })) {
+          // The window's life is the loop's; nothing to read.
+        }
+      } catch (error) {
+        helixOpen.delete(path)
+        $.ui.toast(`${ICON.warn} Helix: ${String(error)}`)
+
+        return
+      }
+      await close()
+    })()
+
+    return
+  }
+  const split = await run($, ['herdr', 'pane', 'split', herdrPane, '--direction', 'right', '--cwd', cwd, '--focus'], cwd)
+  const id = /"pane_id":"([^"]+)"/.exec(split.stdout)?.[1]
+
+  if (failed($, 'herdr', split) || id === undefined) {
+    if (split.exitCode === 0) {
+      $.ui.toast(`${ICON.warn} herdr não disse qual pane abriu`)
+    }
+    helixOpen.delete(path)
+
+    return
+  }
+  await run($, ['herdr', 'pane', 'zoom', id, '--on'], cwd)
+
+  if (failed($, 'herdr', await run($, ['herdr', 'pane', 'run', id, `hx ${shellQuote(path)}; exit`], cwd))) {
+    await run($, ['herdr', 'pane', 'close', id], cwd)
+    helixOpen.delete(path)
+
+    return
+  }
+  const startedAt = Date.now()
+  const watch = $.clock.every(HELIX_POLL_MS, () => {
+    void (async () => {
+      if (Date.now() - startedAt > HELIX_MAX_MS) {
+        watch.cancel()
+        helixOpen.delete(path)
+
+        return
+      }
+      if ((await run($, ['herdr', 'pane', 'get', id], cwd)).exitCode !== 0) {
+        watch.cancel()
+        await close()
+      }
+    })()
+  })
+}
+
+// What the quick edit field holds as the person types: kept off the atoms so
+// a key press redraws nothing.
+let typing = ''
 
 /** Reads openspec again, and writes only what changed. */
 const refresh = async ($: Engine): Promise<void> => {
@@ -388,10 +685,11 @@ const refresh = async ($: Engine): Promise<void> => {
           const name = one.name ?? ''
           const told = statuses.get(name)
           const root = told?.changeRoot ?? `${fresh.root}/openspec/changes/${name}`
-          const [intent, review, tasks] = await Promise.all([
+          const [intent, review, tasks, files] = await Promise.all([
             readText($, `${root}/INTENT.md`),
             readText($, `${root}/REVIEW.md`),
             readText($, `${root}/tasks.md`),
+            listPlanningFiles($, root),
           ])
           const artifacts: Artifact[] = (told?.artifacts ?? []).map(artifact => ({
             id: artifact.id ?? '',
@@ -418,6 +716,7 @@ const refresh = async ($: Engine): Promise<void> => {
             dependsOn: intent === undefined ? [] : parseDependsOn(intent),
             review: parseReview(review),
             tasks: parseTasks(tasks),
+            files,
           }
         }),
       )
@@ -428,6 +727,9 @@ const refresh = async ($: Engine): Promise<void> => {
 
     if (JSON.stringify(fresh) !== before) {
       await update($, project, () => fresh)
+    }
+    if (fresh.isProject) {
+      await syncDoc($, fresh)
     }
   } catch (error) {
     $.ui.log(`${PLUGIN}: ${String(error)}`, { to: 'debug' })
@@ -653,13 +955,17 @@ export const register: Register = on => {
   }).catch(($, e, next) => next(e))
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    const { Box, Text, Button, Input, Progress } = $.ui.resolve(e)
+    const { Box, Text, Button, Input, Progress, Markdown } = $.ui.resolve(e)
     await seatPalette($)
     const chosen = await read($, view)
+    const shown = await read($, doc)
     const state = await read($, project)
     const now = await read($, activity)
     const version = await readVersion($)
     const width = Math.max(24, e.props.bodyColumns)
+    const paneRows = e.props.placement === 'inline' ? 24 : e.props.scroll.bodyRows
+    // While a quick edit is open, letters belong to the field.
+    const hk = (key: string | undefined) => (chosen.editing ? undefined : key)
 
     // Running first, then the most recently touched.
     const changes = [...state.changes].sort((a, b) =>
@@ -671,17 +977,30 @@ export const register: Register = on => {
     )
     const current = changes.find(change => change.name === chosen.selected) ?? changes[0]
 
+    // Moving away from a quick edit would drop what was typed.
+    const isEditLocked = (): boolean => {
+      if (!chosen.editing) {
+        return false
+      }
+      $.ui.toast(`${ICON.warn} grave ou cancele a edição antes`)
+
+      return true
+    }
+
     const select = async (by: 1 | -1) => {
-      if (changes.length === 0) {
+      if (changes.length === 0 || isEditLocked()) {
         return
       }
       const at = changes.findIndex(change => change.name === current?.name)
       const to = (at + by + changes.length) % changes.length
       const selected = changes[to]?.name ?? ''
-      await patch($, { selected, armed: '' })
+      await patch($, { selected, armed: '', file: '' })
       await $.ui.scroll({ to: { key: `change:${selected}` }, in: PANE }).catch(() => undefined)
     }
     const setTab = async (tab: Tab) => {
+      if (isEditLocked()) {
+        return
+      }
       if (chosen.tab === tab && !e.props.isFocused) {
         await openPane($, true)
       }
@@ -753,6 +1072,128 @@ export const register: Register = on => {
             : `${ICON.warn} ${current.name}: ${problems.length} problema(s) — ${firstLine(problems[0]?.message ?? '')}`,
       )
     }
+    // ── Files tab ──
+    const openFile = async (file: string) => {
+      if (current === undefined || isEditLocked()) {
+        return
+      }
+      if (file !== '' && !(await loadDoc($, current, file))) {
+        await patch($, { tab: 'files', file: '' })
+
+        return
+      }
+      await patch($, { tab: 'files', file, armed: '' })
+    }
+    const ARTIFACT_FILES: Record<string, string> = {
+      intent: 'INTENT.md',
+      proposal: 'proposal.md',
+      design: 'design.md',
+      tasks: 'tasks.md',
+      review: 'REVIEW.md',
+    }
+    const filesOf = (change: Change, id: string): string[] =>
+      change.files.filter(file => (id === 'specs' ? file.startsWith('specs/') : file === ARTIFACT_FILES[id]))
+    const openArtifact = async (id: string) => {
+      if (current === undefined) {
+        return
+      }
+      const files = filesOf(current, id)
+      await openFile(files.length === 1 ? (files[0] ?? '') : '')
+    }
+
+    const stopEdit = () => patch($, { editing: false, editConflict: false, editBase: '', draft: '' })
+    const startEdit = async () => {
+      if (current === undefined || !(await loadDoc($, current, chosen.file))) {
+        return
+      }
+      const fresh = await read($, doc)
+      typing = forField(fresh.text)
+      await patch($, { editing: true, editBase: fresh.hash, editConflict: false, draft: typing })
+    }
+    const reload = async () => {
+      if (current === undefined || !(await loadDoc($, current, chosen.file))) {
+        return
+      }
+      const fresh = await read($, doc)
+      typing = forField(fresh.text)
+      await patch($, { editBase: fresh.hash, editConflict: false, draft: typing })
+    }
+    const save = async (typed: string, isForced: boolean) => {
+      if (current === undefined) {
+        return
+      }
+      const path = resolveFile(current, chosen.file)
+
+      if (path === undefined) {
+        await stopEdit()
+        await patch($, { file: '' })
+
+        return
+      }
+      const disk = (await readText($, path)) ?? ''
+
+      if (!isForced && hashText(disk) !== chosen.editBase) {
+        typing = typed
+        await patch($, { draft: typed, editConflict: true })
+        $.ui.toast(`${ICON.warn} ${fileLabel(chosen.file)} mudou no disco: sobrescrever, recarregar ou cancelar`)
+
+        return
+      }
+      const next = toSave(disk, typed)
+
+      if (next !== disk) {
+        try {
+          await $.fs.write(path, next)
+        } catch (error) {
+          $.ui.toast(`${ICON.warn} ${String(error)}`)
+
+          return
+        }
+        await addReconcile($, current.name, chosen.file)
+      }
+      await stopEdit()
+      await loadDoc($, current, chosen.file)
+      void refresh($)
+    }
+    const helix = async () => {
+      if (current === undefined) {
+        return
+      }
+      const path = resolveFile(current, chosen.file)
+
+      if (path === undefined) {
+        return
+      }
+      // What the editor is judged against, captured now: the person may move on.
+      const before = hashText((await readText($, path)) ?? '')
+      const change = current.name
+      const file = chosen.file
+      await openHelix($, current.root, path, async () => {
+        const after = await readText($, path)
+
+        if (after !== undefined && hashText(after) !== before) {
+          await addReconcile($, change, file)
+        }
+        await refresh($)
+      })
+    }
+    const pending = current === undefined ? [] : (chosen.reconcile[current.name] ?? [])
+    const reconcile = async () => {
+      if (current === undefined || pending.length === 0) {
+        return
+      }
+      const name = current.name
+      await update($, view, now => ({
+        ...now,
+        reconcile: Object.fromEntries(Object.entries(now.reconcile).filter(([one]) => one !== name)),
+      }))
+      await ask(
+        $,
+        `Use a skill openspec-update-change na change "${name}": editei à mão ${pending.join(', ')}. Reconcilie os outros artefatos e o INTENT.md com essa edição.`,
+        `reconciliação de ${name} pedida`,
+      )
+    }
+
     const propose = async (typed: string) => {
       const text = typed.trim()
 
@@ -765,6 +1206,7 @@ export const register: Register = on => {
     const TABS: readonly (readonly [Tab, string, string, Key])[] = [
       ['changes', ICON.changes, 'Changes', KEYS.changes],
       ['detail', ICON.detail, 'Detalhe', KEYS.detail],
+      ['files', ICON.file, 'Arquivos', KEYS.files],
       ['deps', ICON.deps, 'Deps', KEYS.deps],
     ]
 
@@ -777,7 +1219,7 @@ export const register: Register = on => {
             </Text>
             {version !== '' && <Text color={MUTED}> v{version}</Text>}
           </Box>
-          <Button key="refresh" plain hotkey={KEYS.refresh.hotkey} action={KEYS.refresh.action} onPress={() => refresh($)}>
+          <Button key="refresh" plain hotkey={hk(KEYS.refresh.hotkey)} action={KEYS.refresh.action} onPress={() => refresh($)}>
             <Text color={CYAN}>{ICON.refresh}</Text>
           </Button>
         </Box>
@@ -787,7 +1229,7 @@ export const register: Register = on => {
         </Text>
         <Box flexDirection="row" flexWrap="wrap" columnGap={1}>
           {TABS.map(([tab, icon, label, key]) => (
-            <Button key={`tab-${tab}`} plain hotkey={key.hotkey} action={key.action} onPress={() => setTab(tab)}>
+            <Button key={`tab-${tab}`} plain hotkey={hk(key.hotkey)} action={key.action} onPress={() => setTab(tab)}>
               {chosen.tab === tab ? (
                 <Text color={INK} backgroundColor={CYAN} bold>
                   {` ${icon} ${label} `}
@@ -839,6 +1281,15 @@ export const register: Register = on => {
       </Text>
     )
 
+    const reconcileButton =
+      pending.length > 0 ? (
+        <Button key="act-reconcile" plain onPress={reconcile}>
+          <Text color={ORANGE} bold>
+            {ICON.sync} reconciliar ({pending.length})
+          </Text>
+        </Button>
+      ) : undefined
+
     const actions = (
       <Box flexDirection="row" columnGap={2} flexWrap="wrap" marginTop={1}>
         <Button key="act-apply" plain onPress={apply}>
@@ -883,7 +1334,15 @@ export const register: Register = on => {
                 key={`change:${change.name}`}
                 plain
                 onPress={async () => {
-                  await patch($, { selected: change.name, tab: 'detail', armed: '' })
+                  if (isEditLocked()) {
+                    return
+                  }
+                  await patch($, {
+                    selected: change.name,
+                    tab: 'detail',
+                    armed: '',
+                    file: change.name === current?.name ? chosen.file : '',
+                  })
                 }}
               >
                 {isCurrent ? (
@@ -922,7 +1381,17 @@ export const register: Register = on => {
         <Text color={PINK} wrap="clip">
           {'─'.repeat(width)}
         </Text>
-        <Button key="new-focus" plain hotkey={KEYS.create.hotkey} action={KEYS.create.action} onPress={() => void focusField($, 'new-change')}>
+        <Button
+          key="new-focus"
+          plain
+          hotkey={hk(KEYS.create.hotkey)}
+          action={KEYS.create.action}
+          onPress={() => {
+            if (!isEditLocked()) {
+              void focusField($, 'new-change')
+            }
+          }}
+        >
           <Text color={PINK}>{ICON.plus} nova change (INTENT.md + proposta)</Text>
         </Button>
         <Input
@@ -936,6 +1405,132 @@ export const register: Register = on => {
         />
       </Box>
     )
+
+    // A Detail row that has a file opens it in the Files tab.
+    const artifactRow = (id: string, row: ReturnType<typeof Text>) =>
+      current !== undefined && filesOf(current, id).length > 0 ? (
+        <Button key={`artifact:${id}`} plain onPress={() => openArtifact(id)}>
+          {row}
+        </Button>
+      ) : (
+        row
+      )
+
+    const filesTab = () => {
+      if (current === undefined) {
+        return empty('Nenhuma change ativa.')
+      }
+      const isOpen =
+        chosen.file !== '' &&
+        current.files.includes(chosen.file) &&
+        shown.change === current.name &&
+        shown.file === chosen.file
+
+      if (!isOpen) {
+        return (
+          <Box flexDirection="column">
+            <Text color={CYAN} bold wrap="truncate-end">
+              {ICON.changes} {current.name}
+            </Text>
+            {current.files.length === 0 && empty('Nenhum arquivo de planejamento.')}
+            {current.files.map(file => (
+              <Button key={`file:${file}`} plain onPress={() => openFile(file)}>
+                <Text color={file === 'INTENT.md' ? PURPLE : CYAN} wrap="truncate-end">
+                  {ICON.file} {fileLabel(file)}
+                </Text>
+              </Button>
+            ))}
+            {reconcileButton}
+          </Box>
+        )
+      }
+      const isLong = shown.text.length > MAX_DOC_CHARS
+      // Markdown takes tab and newline as its only control characters.
+      const body = forField(isLong ? shown.text.slice(0, MAX_DOC_CHARS) : shown.text).replace(
+        /[\u0000-\u0008\u000b-\u001f\u007f]/g,
+        '',
+      )
+      const editor = (
+        <Box flexDirection="column">
+          {shown.hash !== chosen.editBase && (
+            <Text key="edit-stale" color={ORANGE} wrap="wrap">
+              {ICON.warn} o arquivo mudou no disco desde que a edição começou
+            </Text>
+          )}
+          <Input
+            key="edit-file"
+            rows={Math.max(6, paneRows - 14)}
+            value={chosen.draft}
+            autoFocus
+            submitLabel="gravar"
+            onInput={value => {
+              typing = value
+            }}
+            onSubmit={value => {
+              void save(value, false)
+            }}
+          />
+          <Box flexDirection="row" columnGap={2} flexWrap="wrap">
+            {chosen.editConflict && (
+              <Button key="edit-overwrite" plain onPress={() => save(typing, true)}>
+                <Text color={RED} bold>
+                  sobrescrever
+                </Text>
+              </Button>
+            )}
+            {chosen.editConflict && (
+              <Button key="edit-reload" plain onPress={reload}>
+                <Text color={CYAN}>recarregar</Text>
+              </Button>
+            )}
+            <Button key="edit-cancel" plain onPress={stopEdit}>
+              <Text color={MUTED}>cancelar</Text>
+            </Button>
+          </Box>
+        </Box>
+      )
+
+      return (
+        <Box flexDirection="column">
+          <Box flexDirection="row" columnGap={2}>
+            <Button key="file-back" plain onPress={() => openFile('')}>
+              <Text color={MUTED}>{ICON.back} voltar</Text>
+            </Button>
+            <Text key="file-name" color={CYAN} bold wrap="truncate-end">
+              {ICON.file} {fileLabel(chosen.file)}
+            </Text>
+          </Box>
+          {chosen.editing ? (
+            editor
+          ) : (
+            <Box flexDirection="column">
+              <Box flexDirection="row" columnGap={2} flexWrap="wrap">
+                <Button key="act-helix" plain onPress={helix}>
+                  <Text color={PINK} bold>
+                    {ICON.edit} helix
+                  </Text>
+                </Button>
+                {!isLong && (
+                  <Button key="act-edit" plain onPress={startEdit}>
+                    <Text color={CYAN}>{ICON.edit} editar aqui</Text>
+                  </Button>
+                )}
+                {reconcileButton}
+              </Box>
+              {isLong && (
+                <Text key="file-long" color={ORANGE} wrap="wrap">
+                  {ICON.warn} arquivo grande: só os primeiros {MAX_DOC_CHARS} caracteres; abra no helix para ver e
+                  editar tudo
+                </Text>
+              )}
+              <Box marginTop={1}>
+                <Markdown key="file-body" text={body} />
+              </Box>
+            </Box>
+          )}
+        </Box>
+      )
+    }
 
     const detailTab = () => {
       if (current === undefined) {
@@ -988,7 +1583,7 @@ export const register: Register = on => {
             {isRunning(current.name, now) ? ` · ${ICON.dot} ${now.what}` : ''}
           </Text>
           {current.hasIntent ? (
-            <Text color={PURPLE} wrap="wrap">
+            <Text key="intent-line" color={PURPLE} wrap="wrap">
               {ICON.intent} {current.intent || 'INTENT.md sem objetivo'}
             </Text>
           ) : (
@@ -1013,21 +1608,30 @@ export const register: Register = on => {
               Artefatos
             </Text>
           </Box>
-          <Text color={current.hasIntent ? GREEN : RED}>
-            {current.hasIntent ? ICON.check : ICON.cross} intent
-          </Text>
-          {current.artifacts.map(artifact => (
-            <Text color={artifactColor(artifact.status)} wrap="truncate-end">
-              {artifactMark(artifact.status)} {artifact.id}
-              {artifact.requires.length > 0 ? <Text color={MUTED}> ⇐ {artifact.requires.join(', ')}</Text> : ''}
-            </Text>
-          ))}
-          <Text color={!current.review.exists ? MUTED : current.review.open > 0 ? ORANGE : GREEN}>
-            {current.review.exists ? (current.review.open > 0 ? ICON.review : ICON.check) : ICON.open} review
-            {current.review.exists
-              ? ` ${current.review.answered} respondida(s), ${current.review.open} aberta(s)`
-              : ' ainda não revisada'}
-          </Text>
+          {artifactRow(
+            'intent',
+            <Text color={current.hasIntent ? GREEN : RED}>
+              {current.hasIntent ? ICON.check : ICON.cross} intent
+            </Text>,
+          )}
+          {current.artifacts.map(artifact =>
+            artifactRow(
+              artifact.id,
+              <Text key={`artifact-line:${artifact.id}`} color={artifactColor(artifact.status)} wrap="truncate-end">
+                {artifactMark(artifact.status)} {artifact.id}
+                {artifact.requires.length > 0 ? <Text color={MUTED}> ⇐ {artifact.requires.join(', ')}</Text> : ''}
+              </Text>,
+            ),
+          )}
+          {artifactRow(
+            'review',
+            <Text color={!current.review.exists ? MUTED : current.review.open > 0 ? ORANGE : GREEN}>
+              {current.review.exists ? (current.review.open > 0 ? ICON.review : ICON.check) : ICON.open} review
+              {current.review.exists
+                ? ` ${current.review.answered} respondida(s), ${current.review.open} aberta(s)`
+                : ' ainda não revisada'}
+            </Text>,
+          )}
           {current.review.openQuestions.map((question, index) => (
             <Text key={`q${index}`} color={ORANGE} wrap="wrap">
               {'  '}? {question}
@@ -1035,6 +1639,7 @@ export const register: Register = on => {
           ))}
 
           {actions}
+          {reconcileButton}
 
           <Box marginTop={1}>
             <Text color={PINK} bold>
@@ -1156,7 +1761,7 @@ export const register: Register = on => {
     // The legend of the alt chords: each key is a Button holding the action,
     // so the chord presses it from the prompt, and its hotkey once focused.
     const legendKey = (name: string, key: Key, press: () => unknown, label = key.label) => (
-      <Button key={`key-${name}`} plain hotkey={key.hotkey} action={key.action} onPress={press}>
+      <Button key={`key-${name}`} plain hotkey={hk(key.hotkey)} action={key.action} onPress={press}>
         <Text color={CYAN}>alt+{key.chord}</Text>
         <Text color={MUTED}> {label}</Text>
       </Button>
@@ -1175,7 +1780,11 @@ export const register: Register = on => {
         legendKey('archive', KEYS.archive, archive),
       ],
       [
-        legendKey('create', KEYS.create, () => void focusField($, 'new-change')),
+        legendKey('create', KEYS.create, () => {
+          if (!isEditLocked()) {
+            void focusField($, 'new-change')
+          }
+        }),
         <Text key="key-refresh" color={MUTED}>
           <Text color={CYAN}>alt+{KEYS.refresh.chord}</Text> atualiza
         </Text>,
@@ -1202,7 +1811,9 @@ export const register: Register = on => {
         ? changesTab()
         : chosen.tab === 'detail'
           ? detailTab()
-          : depsTab()
+          : chosen.tab === 'files'
+            ? filesTab()
+            : depsTab()
 
     if (e.props.placement === 'inline') {
       return (

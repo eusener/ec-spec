@@ -1,4 +1,4 @@
-export type Tab = 'changes' | 'detail' | 'deps'
+export type Tab = 'changes' | 'detail' | 'files' | 'deps'
 
 export type ArtifactStatus = 'done' | 'ready' | 'blocked' | 'skipped' | (string & {})
 
@@ -44,6 +44,8 @@ export type Change = {
   dependsOn: string[]
   review: Review
   tasks: Task[]
+  /** The planning files that exist, relative to `root`, in the flow's order. */
+  files: string[]
 }
 
 /** What openspec said at the last refresh. */
@@ -71,6 +73,27 @@ export type View = {
   /** The change whose archive waits for a second press; '' for none. */
   armed: string
   busy: string
+  /** The planning file open in the Files tab, relative to the change; '' for the list. */
+  file: string
+  /** A quick edit of `file` is under way. */
+  editing: boolean
+  /** The hash of the file on disk when the quick edit began. */
+  editBase: string
+  /** The last save was refused: the file changed on disk meanwhile. */
+  editConflict: boolean
+  /** The text the edit field shows: the file's at the start, the typed one after a refusal. */
+  draft: string
+  /** Per change, the files edited from the pane and not yet reconciled. */
+  reconcile: Record<string, string[]>
+}
+
+/** The planning file open in the Files tab, as last read from disk. */
+export type Doc = {
+  change: string
+  file: string
+  /** The whole text: only drawing cuts it. */
+  text: string
+  hash: string
 }
 
 /** The colors the pane paints with, from the Omarchy theme (neon without one). */
@@ -103,6 +126,7 @@ declare module 'claude-code' {
       view: Shaped<View>
       project: Shaped<Project>
       activity: Shaped<Activity>
+      doc: Shaped<Doc>
       theme: Shaped<ThemeInfo>
     }
   }
