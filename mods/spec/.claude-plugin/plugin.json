@@ -1,6 +1,6 @@
 {
   "name": "spec",
-  "version": "0.6.3",
+  "version": "0.6.4",
   "description": "Painel neon do OpenSpec (changes em execução, tarefas, dependências) e extensão das skills openspec com INTENT.md e revisão elephant-goldfish.",
   "types": "./types/index.d.ts"
 }
