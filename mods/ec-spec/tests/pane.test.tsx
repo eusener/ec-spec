@@ -1,11 +1,11 @@
 import { expect, test } from 'claude-code/testing'
 
 const PANE = {
-  plugin: 'spec',
+  plugin: 'ec-spec',
   component: 'Pane',
-  requestId: 'spec',
+  requestId: 'ec-spec',
   props: {
-    title: 'claude-spec',
+    title: 'ec-spec',
     isFocused: true,
     bodyColumns: 44,
     placement: 'dock',
@@ -73,14 +73,14 @@ const FILES: Record<string, string> = {
     '- [ ] 2.1 Tela de login',
     '- [ ] 2.2 Sessão',
   ].join('\n'),
-  [`/plugin/.claude-plugin/plugin.json`]: '{"name":"spec","version":"1.2.3"}',
+  [`/plugin/.claude-plugin/plugin.json`]: '{"name":"ec-spec","version":"1.2.3"}',
 }
 
 test('the pane lists changes, their review and dependencies, and its keys send prompts', async ($, on) => {
   const submitted: string[] = []
 
   // Nothing sits beneath the plugin: each hook here stands for the engine.
-  on('command.register', () => ({ value: { command: 'spec' } }))
+  on('command.register', () => ({ value: { command: 'ec-spec' } }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('ui.close', () => ({ value: {} as never }))
   on('theme.set', () => ({ value: { isDrawn: false, reason: 'no-surface' } as never }))
@@ -124,7 +124,7 @@ test('the pane lists changes, their review and dependencies, and its keys send p
     const ui = await $.ui.mount({ ...PANE, surface })
     await ui.press({ key: 'refresh' })
 
-    expect((await ui.find({ key: 'brand' }))?.text).toContain('claude-spec')
+    expect((await ui.find({ key: 'brand' }))?.text).toContain('ec-spec')
     // Changes: both listed, the first selected; the keys' legend is drawn.
     expect((await ui.find({ key: 'change:add-auth' }))?.text).toContain('add-auth')
     expect((await ui.find({ key: 'change:add-billing' }))?.text).toContain('add-billing')
@@ -150,7 +150,7 @@ test('the pane lists changes, their review and dependencies, and its keys send p
     // Review (v) sends the elephant-goldfish prompt for the selected change.
     await ui.press({ key: 'tab-detail' })
     await ui.press({ key: 'key-review' })
-    expect(submitted.at(-1)).toContain('spec:review')
+    expect(submitted.at(-1)).toContain('ec-spec:review')
     expect(submitted.at(-1)).toContain('"add-billing"')
 
     // Apply on a blocked change asks for a second press first.
@@ -186,7 +186,7 @@ test('the openspec skills are extended with INTENT.md and the elephant-goldfish 
   const propose = await $.skill.prompt({ skill: 'openspec-propose', text: 'BASE' })
   expect(propose.text.startsWith('BASE')).toBe(true)
   expect(propose.text).toContain('INTENT.md')
-  expect(propose.text).toContain('spec:review')
+  expect(propose.text).toContain('ec-spec:review')
 
   const apply = await $.skill.prompt({ skill: 'openspec-apply-change', text: 'BASE' })
   expect(apply.text).toContain('REVIEW.md')

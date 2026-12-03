@@ -29,9 +29,9 @@ import type { Seg } from './ui-kit.js'
 
 type Engine = EngineInterface
 
-const PLUGIN = 'spec'
-const PANE = 'spec'
-const TITLE = 'claude-spec'
+const PLUGIN = 'ec-spec'
+const PANE = 'ec-spec'
+const TITLE = 'ec-spec'
 const REFRESH_MS = 8000
 // A change the session touched this recently counts as running.
 const RUNNING_MS = 5 * 60 * 1000
@@ -82,19 +82,19 @@ const EMPTY_PROJECT: Project = { isProject: false, root: '', changes: [], archiv
 const EMPTY_ACTIVITY: Activity = { change: '', what: '', at: 0 }
 
 // Change a tag when its value's fields change: a reload keeps what was stored.
-const view = atom({ plugin: 'spec', key: 'view' } as const, EMPTY_VIEW, { shape: 'view-3' })
-const project = atom({ plugin: 'spec', key: 'project' } as const, EMPTY_PROJECT, {
+const view = atom({ plugin: 'ec-spec', key: 'view' } as const, EMPTY_VIEW, { shape: 'view-3' })
+const project = atom({ plugin: 'ec-spec', key: 'project' } as const, EMPTY_PROJECT, {
   shape: 'project-3',
 })
 // NORMAL (the prompt has the keys), CODE (the pane has them), INSERT (a field has them).
-const modeAtom = atom({ plugin: 'spec', key: 'mode' } as const, 'normal' as ModeName, { shape: 'mode-1' })
+const modeAtom = atom({ plugin: 'ec-spec', key: 'mode' } as const, 'normal' as ModeName, { shape: 'mode-1' })
 // True after [-], `-` or the command closed the pane: a row above the prompt offers the way back.
-const closedAtom = atom({ plugin: 'spec', key: 'closed' } as const, false, { shape: 'closed-1' })
-const doc = atom({ plugin: 'spec', key: 'doc' } as const, EMPTY_DOC, { shape: 'doc-1' })
-const activity = atom({ plugin: 'spec', key: 'activity' } as const, EMPTY_ACTIVITY, {
+const closedAtom = atom({ plugin: 'ec-spec', key: 'closed' } as const, false, { shape: 'closed-1' })
+const doc = atom({ plugin: 'ec-spec', key: 'doc' } as const, EMPTY_DOC, { shape: 'doc-1' })
+const activity = atom({ plugin: 'ec-spec', key: 'activity' } as const, EMPTY_ACTIVITY, {
   shape: 'activity-1',
 })
-const theme = atom({ plugin: 'spec', key: 'theme' } as const, NEON_THEME, {
+const theme = atom({ plugin: 'ec-spec', key: 'theme' } as const, NEON_THEME, {
   shape: 'theme-1',
 })
 
@@ -148,9 +148,9 @@ const PROPOSE_EXTENSION = `
 
 Este fluxo foi estendido. Além dos passos acima:
 
-A. **INTENT.md primeiro.** Logo depois do passo 4 (\`openspec new change\`) e antes de criar qualquer artefato, escreva \`<changeRoot>/INTENT.md\` seguindo a skill \`spec:intent\`: pedido original literal do usuário, problema, objetivo, fora de escopo, critérios de sucesso, premissas e \`depends_on\` (outras changes ativas que precisam vir antes). Releia o INTENT.md antes de cada artefato: proposal, specs, design e tasks existem para servir a ele.
+A. **INTENT.md primeiro.** Logo depois do passo 4 (\`openspec new change\`) e antes de criar qualquer artefato, escreva \`<changeRoot>/INTENT.md\` seguindo a skill \`ec-spec:intent\`: pedido original literal do usuário, problema, objetivo, fora de escopo, critérios de sucesso, premissas e \`depends_on\` (outras changes ativas que precisam vir antes). Releia o INTENT.md antes de cada artefato: proposal, specs, design e tasks existem para servir a ele.
 
-B. **Revisão elephant-goldfish antes do status final.** Quando todos os artefatos do conjunto exigido estiverem prontos (fim do passo 6), rode a skill \`spec:review\` nesta change: agentes goldfish sem contexto questionam a proposta, você responde como elephant, corrige os artefatos e grava \`REVIEW.md\`. Só então mostre o status final (passo 7), dizendo quantas perguntas ficaram abertas.
+B. **Revisão elephant-goldfish antes do status final.** Quando todos os artefatos do conjunto exigido estiverem prontos (fim do passo 6), rode a skill \`ec-spec:review\` nesta change: agentes goldfish sem contexto questionam a proposta, você responde como elephant, corrige os artefatos e grava \`REVIEW.md\`. Só então mostre o status final (passo 7), dizendo quantas perguntas ficaram abertas.
 
 INTENT.md e REVIEW.md são arquivos de planejamento: escrevê-los respeita a fronteira de planejamento desta skill.
 `
@@ -161,7 +161,7 @@ const APPLY_EXTENSION = `
 
 ## Extensão do mod spec
 
-Antes de implementar, leia \`<changeRoot>/INTENT.md\` (se existir) e mantenha a implementação dentro do objetivo e do "fora de escopo" dele. Se \`<changeRoot>/REVIEW.md\` tiver itens abertos (\`- [ ]\`) marcados como bloqueante, mostre-os ao usuário e pergunte se quer resolvê-los com a skill \`spec:review\` antes de seguir. Se o \`depends_on\` do INTENT.md citar changes ainda ativas e incompletas, avise o usuário antes de começar.
+Antes de implementar, leia \`<changeRoot>/INTENT.md\` (se existir) e mantenha a implementação dentro do objetivo e do "fora de escopo" dele. Se \`<changeRoot>/REVIEW.md\` tiver itens abertos (\`- [ ]\`) marcados como bloqueante, mostre-os ao usuário e pergunte se quer resolvê-los com a skill \`ec-spec:review\` antes de seguir. Se o \`depends_on\` do INTENT.md citar changes ainda ativas e incompletas, avise o usuário antes de começar.
 `
 
 const UPDATE_EXTENSION = `
@@ -170,7 +170,7 @@ const UPDATE_EXTENSION = `
 
 ## Extensão do mod spec
 
-Mantenha \`INTENT.md\` coerente com os artefatos: se a revisão mudar objetivo, escopo ou dependências, atualize o INTENT.md (preservando o "Pedido original") e acrescente o motivo numa rodada nova do \`REVIEW.md\`, no formato da skill \`spec:review\`.
+Mantenha \`INTENT.md\` coerente com os artefatos: se a revisão mudar objetivo, escopo ou dependências, atualize o INTENT.md (preservando o "Pedido original") e acrescente o motivo numa rodada nova do \`REVIEW.md\`, no formato da skill \`ec-spec:review\`.
 `
 
 const ARCHIVE_EXTENSION = `
@@ -543,7 +543,7 @@ const failed = ($: Engine, what: string, ran: Ran): boolean => {
 const helixOpen = new Set<string>()
 
 /**
- * Opens the file in Helix, as claude-ide does: a herdr pane zoomed over the
+ * Opens the file in Helix, as ec-ide does: a herdr pane zoomed over the
  * tab that closes itself when Helix exits, or the desktop's terminal outside
  * herdr. `onClosed` runs once the editor is gone.
  */
@@ -914,7 +914,7 @@ const setMode = async ($: Engine, mode: ModeName): Promise<void> => {
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({
-      name: 'spec',
+      name: 'ec-spec',
       description: 'Abre ou fecha o painel do OpenSpec (changes, tarefas, dependências)',
     })
 
@@ -969,7 +969,7 @@ export const register: Register = on => {
     return moved
   }).catch(($, e, next) => next(e))
 
-  on('command.run', { command: 'spec' }, async $ => {
+  on('command.run', { command: 'ec-spec' }, async $ => {
     const isOpen = (await $.ui.panes()).some(pane => pane.id === PANE)
 
     if (isOpen) {
@@ -1201,7 +1201,7 @@ export const register: Register = on => {
       }
       await ask(
         $,
-        `Use a skill spec:review para fazer a revisão elephant-goldfish da change "${current.name}".`,
+        `Use a skill ec-spec:review para fazer a revisão elephant-goldfish da change "${current.name}".`,
         `revisão de ${current.name} pedida`,
       )
     }
@@ -1959,7 +1959,7 @@ export const register: Register = on => {
               {ICON.intent} {current.intent || 'INTENT.md sem objetivo'}
             </Text>
           ) : (
-            <Text color={TONE.bad}>{ICON.intent} sem INTENT.md (rode /spec:intent)</Text>
+            <Text color={TONE.bad}>{ICON.intent} sem INTENT.md (rode /ec-spec:intent)</Text>
           )}
           {current.dependsOn.length > 0 && (
             <Text color={blockers.length > 0 ? TONE.bad : TONE.link} wrap="wrap">

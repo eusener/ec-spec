@@ -1,8 +1,8 @@
-# claude-spec
+# ec-spec
 
 Painel lateral para o OpenSpec, nas cores comuns aos mods e com teclado modal no estilo vim, e uma extensão das skills `openspec-*`: toda change nasce com um `INTENT.md` e passa por uma revisão elephant-goldfish antes da implementação.
 
-O nome técnico é `spec`, porque o Claude Code reserva o prefixo `claude-` para plugins da Anthropic. O cabeçalho do painel mostra `claude-spec` e a versão do `plugin.json`.
+O plugin se chama `ec-spec` (`ec-spec@ec-spec`); o Claude Code reserva o prefixo `claude-` para plugins da Anthropic. O cabeçalho do painel mostra `ec-spec` e a versão do `plugin.json`.
 
 <p>
   <img src="../../docs/screenshots/spec-normal.png" alt="NORMAL, aba Changes: a change em execução, a barra de tarefas e as ações" width="420">
@@ -17,9 +17,9 @@ O mod continua levando o tema do Omarchy ao Claude Code inteiro (`$.theme.set`),
 
 ## Painel
 
-`/spec` abre ou fecha o painel. O `[-]` no canto do cabeçalho (ou `-` no CODE) recolhe o painel: a doca fecha, a conversa fica com a largura toda, e uma linha `── claude-spec [+] ctrl+x 9 abre` acima do prompt traz o painel de volta, com um clique ou `ctrl+x 9`, na mesma aba e com o mesmo cursor. Ele abre sozinho quando a pasta da sessão tem `openspec/` e o terminal tem 144 colunas ou mais. Atualiza a cada 8 segundos e logo depois de cada chamada de ferramenta que mexe numa change.
+`/ec-spec` abre ou fecha o painel. O `[-]` no canto do cabeçalho (ou `-` no CODE) recolhe o painel: a doca fecha, a conversa fica com a largura toda, e uma linha `── ec-spec [+] ctrl+x 9 abre` acima do prompt traz o painel de volta, com um clique ou `ctrl+x 9`, na mesma aba e com o mesmo cursor. Ele abre sozinho quando a pasta da sessão tem `openspec/` e o terminal tem 144 colunas ou mais. Atualiza a cada 8 segundos e logo depois de cada chamada de ferramenta que mexe numa change.
 
-A primeira linha é a régua `── claude-spec v<versão> ───`, com a etiqueta `CODE` (ou `INSERT`) quando o painel tem o teclado e o botão de atualizar na ponta. Embaixo vêm as abas numeradas (`1 Changes  2 Detalhe  3 Arquivos  4 Deps`). O rodapé, preso ao fim do painel, tem uma linha só com as teclas que valem ali: em NORMAL, `ctrl+x 9 entrar · ctrl+x 5-7 abas`; em CODE, as teclas da aba, depois as comuns, e `0 ajuda` na ponta.
+A primeira linha é a régua `── ec-spec v<versão> ───`, com a etiqueta `CODE` (ou `INSERT`) quando o painel tem o teclado e o botão de atualizar na ponta. Embaixo vêm as abas numeradas (`1 Changes  2 Detalhe  3 Arquivos  4 Deps`). O rodapé, preso ao fim do painel, tem uma linha só com as teclas que valem ali: em NORMAL, `ctrl+x 9 entrar · ctrl+x 5-7 abas`; em CODE, as teclas da aba, depois as comuns, e `0 ajuda` na ponta.
 
 Quando o `openspec` falha, o painel diz o que aconteceu e o que fazer: CLI não encontrado (com o comando de instalação), `openspec list` com erro (com a primeira linha do erro) ou pasta sem OpenSpec (aí sim, `openspec init`). Listas vazias dizem por que estão vazias e mostram a tecla do próximo passo (`n nova change`).
 
@@ -43,7 +43,7 @@ Ações (sempre sobre a change selecionada), pelo clique ou pela tecla em CODE:
 | Ação | Tecla | O que faz |
 | --- | --- | --- |
 | executar | `x` | pede ao Claude a skill `openspec-apply-change`; se a change depende de outra não concluída, o rótulo vira `executar? x de novo` e só o segundo `x` executa |
-| revisar | `v` | pede a skill `spec:review` (revisão elephant-goldfish) |
+| revisar | `v` | pede a skill `ec-spec:review` (revisão elephant-goldfish) |
 | validar | `y` | roda `openspec validate` e mostra o resultado num aviso |
 | arquivar | `z` | o rótulo vira `arquivar? z de novo`; o segundo `z` pede a skill `openspec-archive-change` |
 | reconciliar | `s` | depois de editar arquivos da change pelo painel, pede a skill `openspec-update-change` citando esses arquivos |
@@ -65,7 +65,7 @@ O painel funciona como o vim:
 - **CODE**: o painel tem o teclado. As teclas soltas agem nele e não vão para o prompt. `esc` volta ao NORMAL.
 - **INSERT**: um campo do painel tem o teclado (nova change, filtro, edição rápida). Nenhuma tecla do mapa age. Enter confirma e volta ao CODE; `esc` vai ao prompt sem perder o texto.
 
-O modo aparece na régua do painel, na linha de status (`CODE · spec`, `INSERT · spec`). Além disso, o painel grava o modo em `$XDG_RUNTIME_DIR/claude-mods/<sessão>/spec.mode`.
+O modo aparece na régua do painel, na linha de status (`CODE · ec-spec`, `INSERT · ec-spec`). Além disso, o painel grava o modo em `$XDG_RUNTIME_DIR/claude-mods/<sessão>/ec-spec.mode`.
 
 ### Pelo prompt (NORMAL)
 
@@ -98,7 +98,7 @@ O rodapé mostra só as teclas que agem na aba e na linha atuais.
 
 A ajuda (`0`) junta as teclas comuns, as da aba e as do prompt:
 
-<img src="../../docs/screenshots/spec-help.png" alt="Ajuda do claude-spec" width="420">
+<img src="../../docs/screenshots/spec-help.png" alt="Ajuda do ec-spec" width="420">
 
 ## Atalhos
 
@@ -109,7 +109,7 @@ Rode `scripts/install-keybindings.sh` na raiz do repositório. Ele junta os quat
 **Mudança desde a 0.4.0**: as ações deixaram de ter `alt+` próprio e as letras mudaram para o mapa do CODE (`x` executar, `v` revisar, `z` arquivar, `j`/`k` no lugar de `i`/`k`, `r` atualizar, `n` nova change, `3` Arquivos). Os atalhos antigos ficam sem efeito. Para tirá-los do seu `keybindings.json`, rode:
 
 ```bash
-scripts/install-keybindings.sh spec --prune
+scripts/install-keybindings.sh ec-spec --prune
 ```
 
 O script lista os pares que vão sair (só os que ainda apontam para a ação de antes), pergunta `s/N` (ou não pergunta, com `--yes`) e guarda uma cópia em `keybindings.json.bak`. Com o arquivo ausente, não faz nada; com JSON inválido ou só de leitura, para sem gravar.
@@ -120,16 +120,16 @@ Um mod não tem tecla própria. Por isso cada `ctrl+x <dígito>` usa uma ação 
 
 O mod acrescenta instruções ao texto das skills no momento em que o Claude as carrega. Os arquivos das skills não são alterados.
 
-- **openspec-propose**: escreve o `INTENT.md` logo depois de `openspec new change`, antes de qualquer artefato. Depois de terminar os artefatos, roda `spec:review` antes de mostrar o status final.
+- **openspec-propose**: escreve o `INTENT.md` logo depois de `openspec new change`, antes de qualquer artefato. Depois de terminar os artefatos, roda `ec-spec:review` antes de mostrar o status final.
 - **openspec-apply-change**: lê o INTENT.md, avisa de perguntas bloqueantes abertas no REVIEW.md e de `depends_on` ainda não concluídos.
 - **openspec-update-change**: mantém o INTENT.md coerente e registra o motivo no REVIEW.md.
 - **openspec-archive-change**: leva INTENT.md e REVIEW.md junto e avisa de perguntas abertas.
 
 Skills e agente novos:
 
-- `/spec:intent`: cria ou atualiza `<change>/INTENT.md` com o pedido original (literal), problema, objetivo, fora de escopo, critérios de sucesso, premissas e `depends_on`.
-- `/spec:review`: a revisão elephant-goldfish.
-  1. Três agentes `spec:goldfish` rodam em paralelo, cada um com uma lente: intenção, lacunas e riscos, executabilidade. Começam sem contexto nenhum e só podem ler os arquivos da change.
+- `/ec-spec:intent`: cria ou atualiza `<change>/INTENT.md` com o pedido original (literal), problema, objetivo, fora de escopo, critérios de sucesso, premissas e `depends_on`.
+- `/ec-spec:review`: a revisão elephant-goldfish.
+  1. Três agentes `ec-spec:goldfish` rodam em paralelo, cada um com uma lente: intenção, lacunas e riscos, executabilidade. Começam sem contexto nenhum e só podem ler os arquivos da change.
   2. Cada goldfish devolve perguntas com severidade.
   3. A sessão principal (o elephant, que conhece a conversa e o código) responde cada pergunta, corrige os artefatos para que a resposta fique escrita e pergunta ao usuário só o que ninguém mais pode decidir.
   4. Tudo fica registrado em `<change>/REVIEW.md` como caixas `- [x]` (respondida) e `- [ ]` (aberta).

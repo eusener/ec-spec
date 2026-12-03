@@ -3,7 +3,7 @@ name: intent
 description: Cria ou atualiza o INTENT.md de uma change do OpenSpec, registrando o pedido original do usuário, objetivo, fora de escopo, critérios de sucesso e depends_on. Use antes do proposal, quando o usuário disser "intent", "INTENT.md", ou quando a skill openspec-propose pedir.
 ---
 
-O INTENT.md é a âncora da change: guarda o que o usuário quer, nas palavras dele, antes de qualquer decisão de design. Os revisores goldfish (skill `spec:review`) julgam a proposta contra ele, e o painel `/spec` lê dele as dependências entre changes.
+O INTENT.md é a âncora da change: guarda o que o usuário quer, nas palavras dele, antes de qualquer decisão de design. Os revisores goldfish (skill `ec-spec:review`) julgam a proposta contra ele, e o painel `/ec-spec` lê dele as dependências entre changes.
 
 ## Onde
 

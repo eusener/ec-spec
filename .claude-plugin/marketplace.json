@@ -1,5 +1,12 @@
 {
-  "name": "claude-spec",
-  "owner": { "name": "eusener" },
-  "plugins": [{ "name": "spec", "source": "./mods/spec" }]
+  "name": "ec-spec",
+  "owner": {
+    "name": "eusener"
+  },
+  "plugins": [
+    {
+      "name": "ec-spec",
+      "source": "./mods/ec-spec"
+    }
+  ]
 }

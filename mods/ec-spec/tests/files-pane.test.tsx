@@ -10,12 +10,12 @@ const pause = (ms: number) =>
   )
 
 const PANE = {
-  plugin: 'spec',
+  plugin: 'ec-spec',
   component: 'Pane',
-  requestId: 'spec',
+  requestId: 'ec-spec',
   surface: 'terminal',
   props: {
-    title: 'claude-spec',
+    title: 'ec-spec',
     isFocused: true,
     bodyColumns: 44,
     placement: 'dock',
@@ -106,7 +106,7 @@ const world = (on: On, names = ['add-auth', 'add-billing'], isClockMocked = fals
     return [...seen].map(([name, kind]) => ({ name, kind, size: 0, mtimeMs: 0, isLink: false }))
   }
 
-  on('command.register', () => ({ value: { command: 'spec' } }))
+  on('command.register', () => ({ value: { command: 'ec-spec' } }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('ui.close', () => ({ value: {} as never }))
   on('ui.scroll', () => ({}))

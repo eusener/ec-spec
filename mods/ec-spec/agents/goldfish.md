@@ -1,6 +1,6 @@
 ---
 name: goldfish
-description: Revisor "goldfish" de uma change do OpenSpec. Começa sem nenhum contexto da conversa, lê só os artefatos da change que recebe (INTENT.md, proposal, design, specs, tasks) e devolve perguntas e objeções, nunca correções. Use pela skill spec:review, um agente por lente, em paralelo.
+description: Revisor "goldfish" de uma change do OpenSpec. Começa sem nenhum contexto da conversa, lê só os artefatos da change que recebe (INTENT.md, proposal, design, specs, tasks) e devolve perguntas e objeções, nunca correções. Use pela skill ec-spec:review, um agente por lente, em paralelo.
 tools: Read
 model: sonnet
 ---

@@ -5,7 +5,7 @@ description: Revisão elephant-goldfish de uma change do OpenSpec. Inicia agente
 
 Dois papéis:
 
-- **Goldfish**: agentes `spec:goldfish`, novos, sem memória da conversa. Leem só os arquivos da change e perguntam tudo o que não está escrito. O que eles não entendem é furo da proposta.
+- **Goldfish**: agentes `ec-spec:goldfish`, novos, sem memória da conversa. Leem só os arquivos da change e perguntam tudo o que não está escrito. O que eles não entendem é furo da proposta.
 - **Elephant**: você, a sessão principal. Lembra da conversa, conhece o código e o histórico. Responde cada pergunta, e quando a resposta não está nos artefatos, corrige os artefatos: a resposta tem que ficar escrita, não só dita.
 
 Esta skill é de planejamento: edita só arquivos da change (INTENT.md, proposal, design, specs, tasks, REVIEW.md). Não edite código.
@@ -14,11 +14,11 @@ Esta skill é de planejamento: edita só arquivos da change (INTENT.md, proposal
 
 1. **Escolha a change.** Se o usuário não disse qual, rode `openspec list --json`; havendo só uma ativa, use-a; havendo várias, pergunte. Rode `openspec status --change "<nome>" --json` e pegue `changeRoot` e os caminhos em `artifactPaths.*.existingOutputPaths`.
 
-2. **Garanta o INTENT.md.** Sem ele, os goldfish não têm contra o que julgar. Se não existir, crie seguindo a skill `spec:intent` antes de seguir.
+2. **Garanta o INTENT.md.** Sem ele, os goldfish não têm contra o que julgar. Se não existir, crie seguindo a skill `ec-spec:intent` antes de seguir.
 
 3. **Monte a lista de arquivos**, caminhos absolutos: `INTENT.md`, `proposal.md`, `design.md` (se existir), cada `specs/**/spec.md`, `tasks.md`. Inclua o `REVIEW.md` anterior só na rodada 2.
 
-4. **Solte os goldfish em paralelo**: três chamadas da ferramenta Agent na mesma mensagem, `subagent_type: "spec:goldfish"`, uma por lente. Cada prompt leva só: a lente, a lista de arquivos e a frase "Leia somente estes arquivos." Não explique a change, não resuma a conversa, não diga o que você acha: isso contaminaria o goldfish.
+4. **Solte os goldfish em paralelo**: três chamadas da ferramenta Agent na mesma mensagem, `subagent_type: "ec-spec:goldfish"`, uma por lente. Cada prompt leva só: a lente, a lista de arquivos e a frase "Leia somente estes arquivos." Não explique a change, não resuma a conversa, não diga o que você acha: isso contaminaria o goldfish.
 
    - **Lente 1 · Intenção**: a proposta entrega o que o INTENT.md pede? Falta algo? Sobra escopo? Os critérios de sucesso são cobertos por requisitos e tarefas?
    - **Lente 2 · Lacunas e riscos**: ambiguidades, casos de borda, falhas, dados existentes e migração, segurança, compatibilidade, dependências não declaradas.
@@ -51,7 +51,7 @@ Esta skill é de planejamento: edita só arquivos da change (INTENT.md, proposal
      - Elephant: o que falta decidir.
    ```
 
-   `- [x]` é respondida, `- [ ]` é aberta. O painel `/spec` conta essas caixas: não use outro formato.
+   `- [x]` é respondida, `- [ ]` é aberta. O painel `/ec-spec` conta essas caixas: não use outro formato.
 
 8. **Rodada 2 (só se houve bloqueante).** Solte **um** goldfish novo com a lente "Verificação: as respostas do REVIEW.md resolvem as perguntas e estão refletidas nos artefatos?", passando os arquivos atualizados e o REVIEW.md. Registre como "Rodada 2". Pare aí: no máximo duas rodadas.
 

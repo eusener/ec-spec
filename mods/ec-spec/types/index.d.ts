@@ -136,7 +136,7 @@ export type ThemeInfo = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'spec': {
+    'ec-spec': {
       view: Shaped<View>
       project: Shaped<Project>
       activity: Shaped<Activity>

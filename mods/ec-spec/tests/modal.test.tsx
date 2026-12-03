@@ -11,16 +11,16 @@ type Mounted = { findAll: (query: { type: string }) => Promise<readonly Found[]>
 const ROOT = '/repo'
 const CHANGES = `${ROOT}/openspec/changes`
 const RUNTIME = '/run/user/1000'
-const MODE_FILE = `${RUNTIME}/claude-mods/sess-1/spec.mode`
+const MODE_FILE = `${RUNTIME}/claude-mods/sess-1/ec-spec.mode`
 
 const pane = (isFocused: boolean, bodyColumns = 46) =>
   ({
-    plugin: 'spec',
+    plugin: 'ec-spec',
     component: 'Pane',
-    requestId: 'spec',
+    requestId: 'ec-spec',
     surface: 'terminal',
     props: {
-      title: 'claude-spec',
+      title: 'ec-spec',
       isFocused,
       bodyColumns,
       placement: 'dock',
@@ -30,7 +30,7 @@ const pane = (isFocused: boolean, bodyColumns = 46) =>
   }) as const
 
 const STATUS_LINE = {
-  plugin: 'spec',
+  plugin: 'ec-spec',
   component: 'StatusLine',
   requestId: 'status',
   surface: 'terminal',
@@ -71,6 +71,7 @@ type World = {
   writes: Map<string, string>
   toasts: string[]
   submitted: string[]
+  commands: string[]
   opened: { focus?: boolean }[]
   clock: ReturnType<typeof mock.clock>
   isFocused: boolean
@@ -88,6 +89,7 @@ const world = (on: On, names = ['add-auth', 'add-billing']): World => {
     writes: new Map(),
     toasts: [],
     submitted: [],
+    commands: [],
     opened: [],
     clock: undefined as never,
     isFocused: false,
@@ -100,7 +102,12 @@ const world = (on: On, names = ['add-auth', 'add-billing']): World => {
       .filter((name, at, all) => all.indexOf(name) === at)
       .map(name => ({ name, kind: `${path}/${name}` in w.files ? 'file' : 'dir' }))
 
-  on('command.register', () => ({ value: { command: 'spec' } }))
+  on('command.register', (_, e) => {
+    const name = String((e as { name: string }).name)
+    w.commands.push(name)
+
+    return { value: { command: name } }
+  })
   on('ui.open', (_, e) => {
     w.opened.push(e as { focus?: boolean })
     if ((e as { focus?: boolean }).focus === true) w.isFocused = true
@@ -109,7 +116,7 @@ const world = (on: On, names = ['add-auth', 'add-billing']): World => {
   })
   on('ui.close', () => ({ value: {} as never }))
   on('ui.panes', () => ({
-    value: [{ id: 'spec', title: 'claude-spec', isShown: true, isFocused: w.isFocused, isPlaced: true }] as never,
+    value: [{ id: 'ec-spec', title: 'ec-spec', isShown: true, isFocused: w.isFocused, isPlaced: true }] as never,
   }))
   on('ui.toast', (_, e) => {
     w.toasts.push(String((e as { text?: string }).text ?? e))
@@ -134,7 +141,7 @@ const world = (on: On, names = ['add-auth', 'add-billing']): World => {
   on('fs.read', (_, e) => {
     const path = String((e as { path: string }).path)
 
-    if (path.endsWith('plugin.json')) return { value: '{"name":"spec","version":"1.2.3"}' as never }
+    if (path.endsWith('plugin.json')) return { value: '{"name":"ec-spec","version":"1.2.3"}' as never }
     if (!(path in w.files)) throw new Error(`ENOENT: ${path}`)
 
     return { value: w.files[path] as never }
@@ -212,7 +219,9 @@ test('NORMAL: header rule without CODE, numbered tabs, footer with the entry cho
   const ui = await start($, w, false)
 
   const header = await ui.find({ key: 'header' })
-  expect(header?.text.startsWith('── claude-spec v1.2.3 ─')).toBe(true)
+  expect(header?.text.startsWith('── ec-spec v1.2.3 ─')).toBe(true)
+  expect(w.commands).toContain('ec-spec')
+  expect(w.commands).not.toContain('spec')
   expect(header?.text).not.toContain('CODE')
   expect(header?.text).not.toContain('repo')
   const tabs = await ui.find({ key: 'tabs' })
@@ -424,7 +433,7 @@ test('x with a pending dependency asks first; without one it runs at once', asyn
 
 // ── 4.4: mode ───────────────────────────────────────────────────────────────
 
-test('the mode goes to the status line and to the spec.mode file', async ($, on) => {
+test('the mode goes to the status line and to the ec-spec.mode file', async ($, on) => {
   const w = world(on)
   const ui = await start($, w, false)
   const fileMode = () => JSON.parse(w.writes.get(MODE_FILE) ?? '{}').mode as string
@@ -437,14 +446,14 @@ test('the mode goes to the status line and to the spec.mode file', async ($, on)
   await ui.press({ key: 'brand' }) // alt+9
   expect(fileMode()).toBe('code')
   status = await $.ui.mount(STATUS_LINE)
-  expect(await status.find({ type: 'Text', text: /^ CODE · spec $/ })).toBeDefined()
+  expect(await status.find({ type: 'Text', text: /^ CODE · ec-spec $/ })).toBeDefined()
   expect(await status.find({ type: 'Text', text: /2 changes/ })).toBeDefined()
   await status.unmount()
 
   await ui.press({ key: 'new-focus' }) // n: the new change's field
   expect(fileMode()).toBe('insert')
   status = await $.ui.mount(STATUS_LINE)
-  expect(await status.find({ type: 'Text', text: /^ INSERT · spec $/ })).toBeDefined()
+  expect(await status.find({ type: 'Text', text: /^ INSERT · ec-spec $/ })).toBeDefined()
   await status.unmount()
 
   // esc: the engine takes the keyboard back; the clock notices.
@@ -544,7 +553,7 @@ test('the Changes filter', async ($, on) => {
 
 const bandOf = ($: Engine) =>
   $.ui.mount({
-    plugin: 'spec',
+    plugin: 'ec-spec',
     component: 'AbovePrompt',
     requestId: 'band',
     props: {
@@ -575,7 +584,7 @@ test('- closes the pane into a row above the prompt; the row reopens it focused'
 
   const band = await bandOf($)
   const row = await band.find({ key: 'reopen' })
-  expect(row?.text).toBe('── claude-spec [+] ctrl+x 9 abre')
+  expect(row?.text).toBe('── ec-spec [+] ctrl+x 9 abre')
   w.opened.length = 0
   await band.press({ key: 'reopen' })
   expect(w.opened.some(one => one.focus === true)).toBe(true)
