@@ -219,7 +219,7 @@ test('NORMAL: header rule without CODE, numbered tabs, footer with the entry cho
   expect(tabs?.text).toContain('1 Changes')
   expect(tabs?.text).toContain('3 Arquivos')
   expect(tabs?.text).not.toContain(':')
-  expect((await ui.find({ key: 'key-enter' }))?.text).toBe('alt+9 entrar · alt+5-7 abas')
+  expect((await ui.find({ key: 'key-enter' }))?.text).toBe('ctrl+x 9 entrar · ctrl+x 5-7 abas')
 
   // Only the glance's color names and accents are painted.
   for (const one of [...(await ui.findAll({ type: 'Text' }))]) {
@@ -481,7 +481,7 @@ test('0 opens the grouped help in place of the tab, 0 closes it', async ($, on) 
     expect(await ui.find({ type: 'Text', text: group })).toBeDefined()
   }
   expect(await ui.find({ type: 'Text', text: /^z\s+arquivar$/ })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: /alt\+9/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /ctrl\+x 9/ })).toBeDefined()
   expect(await ui.find({ key: 'change:add-auth' })).toBeUndefined()
 
   await ui.press({ key: 'key-help' })
@@ -575,7 +575,7 @@ test('- closes the pane into a row above the prompt; the row reopens it focused'
 
   const band = await bandOf($)
   const row = await band.find({ key: 'reopen' })
-  expect(row?.text).toBe('── claude-spec [+] alt+9 abre')
+  expect(row?.text).toBe('── claude-spec [+] ctrl+x 9 abre')
   w.opened.length = 0
   await band.press({ key: 'reopen' })
   expect(w.opened.some(one => one.focus === true)).toBe(true)

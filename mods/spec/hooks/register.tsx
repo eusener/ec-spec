@@ -782,6 +782,13 @@ const openPane = async ($: Engine, isFocusAsked = false) => {
   await update($, closedAtom, () => false)
 }
 
+/** A tab chord from a hidden dock tab: brings the pane forward on that tab, in CODE (only a focused open shows a hidden tab). */
+const showTab = async ($: Engine, tab: Tab): Promise<void> => {
+  await patch($, { tab })
+  await openPane($, true)
+  await syncMode($)
+}
+
 /**
  * Collapses the pane: closes the dock (the conversation takes the whole width)
  * and leaves the way back in one row above the prompt. Tab, cursor and filter stay in
@@ -1033,6 +1040,11 @@ export const register: Register = on => {
           <Button key="enter-hidden" plain action={CHORDS.enter.action} onPress={() => openPane($, true)}>
             <Text> </Text>
           </Button>
+          {([['changes', CHORDS.changes.action], ['detail', CHORDS.detail.action], ['deps', CHORDS.deps.action]] as const).map(([tab, action]) => (
+            <Button key={`tab-hidden-${tab}`} plain action={action} onPress={() => showTab($, tab)}>
+              <Text> </Text>
+            </Button>
+          ))}
         </Box>
       )
     }
@@ -1043,7 +1055,7 @@ export const register: Register = on => {
           <Text color={TONE.dim}>── </Text>
           <Text color={TONE.brand}>{TITLE} </Text>
           <Text color={TONE.dim}>[+] </Text>
-          <Text color={TONE.brand}>alt+{CHORDS.enter.chord}</Text>
+          <Text color={TONE.brand}>ctrl+x {CHORDS.enter.chord}</Text>
           <Text color={TONE.dim}> abre</Text>
         </Button>
       </Box>
@@ -1154,7 +1166,7 @@ export const register: Register = on => {
       if (isEditLocked()) {
         return
       }
-      // The alt+ of the tab on show enters CODE; of a hidden tab, switches and keeps the mode.
+      // The chord (ctrl+x <digit>) of the tab on show enters CODE; of a hidden tab, switches and keeps the mode.
       if (chosen.tab === tab && !isFocused) {
         await enter()
       }
@@ -2139,9 +2151,9 @@ export const register: Register = on => {
             Pelo prompt
           </Text>
         </Box>
-        {helpLine(`alt+${CHORDS.enter.chord}`, 'entra no CODE', 'h-enter')}
+        {helpLine(`ctrl+x ${CHORDS.enter.chord}`, 'entra no CODE', 'h-enter')}
         {helpLine(
-          `alt+${CHORDS.changes.chord}-${CHORDS.deps.chord}`,
+          `ctrl+x ${CHORDS.changes.chord}-${CHORDS.deps.chord}`,
           'Changes · Detalhe · Deps (a aba à mostra entra no CODE)',
           'h-chords',
         )}
@@ -2190,10 +2202,10 @@ export const register: Register = on => {
           <Box key="keys" flexDirection="row" height={1} overflow="hidden">
             <Button key="key-enter" plain onPress={enter}>
               <Text wrap="truncate-end">
-                <Text color={TONE.brand}>alt+{CHORDS.enter.chord}</Text>
+                <Text color={TONE.brand}>ctrl+x {CHORDS.enter.chord}</Text>
                 <Text color={TONE.dim}> entrar · </Text>
                 <Text color={TONE.brand}>
-                  alt+{CHORDS.changes.chord}-{CHORDS.deps.chord}
+                  ctrl+x {CHORDS.changes.chord}-{CHORDS.deps.chord}
                 </Text>
                 <Text color={TONE.dim}> abas</Text>
               </Text>

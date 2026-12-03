@@ -5,10 +5,10 @@
     {
       "context": "Global",
       "bindings": {
-        "alt+5": "settings:periodDay",
-        "alt+6": "settings:periodWeek",
-        "alt+7": "settings:sortByTokens",
-        "alt+9": "modelPicker:increaseEffort"
+        "ctrl+x 5": "settings:periodDay",
+        "ctrl+x 6": "settings:periodWeek",
+        "ctrl+x 7": "settings:sortByTokens",
+        "ctrl+x 9": "modelPicker:increaseEffort"
       }
     }
   ]
