@@ -55,7 +55,7 @@ A aba Deps mostra as dependências entre changes, a ordem sugerida e os artefato
 
 Recolhido, o painel vira uma linha acima do prompt:
 
-<img src="../../docs/screenshots/band-collapsed.png" alt="Painel recolhido numa linha acima do prompt" width="860">
+<img src="../../docs/screenshots/band-collapsed.png" alt="Painel recolhido numa linha acima do prompt" width="760">
 
 ## Teclado: NORMAL, CODE e INSERT
 
