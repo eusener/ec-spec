@@ -296,14 +296,14 @@ test('each tab draws (and arms) only its keys', async ($, on) => {
   const w = world(on)
   const ui = await start($, w, true)
 
-  expect(await legend(ui)).toEqual(['apply', 'review', 'validate', 'archive', 'filter', 'create', 'insert', 'down', 'up', 'open', 'ends', 'help'])
+  expect(await legend(ui)).toEqual(['apply', 'review', 'validate', 'archive', 'filter', 'create', 'insert', 'down', 'up', 'open', 'ends', 'collapse', 'help'])
   await ui.press({ key: 'tab-detail' })
   // add-auth has one artifact with a file: one row, so no g.
-  expect(await legend(ui)).toEqual(['apply', 'review', 'validate', 'create', 'down', 'up', 'open', 'help'])
+  expect(await legend(ui)).toEqual(['apply', 'review', 'validate', 'create', 'down', 'up', 'open', 'collapse', 'help'])
   await ui.press({ key: 'tab-files' })
-  expect(await legend(ui)).toEqual(['down', 'up', 'open', 'help'])
+  expect(await legend(ui)).toEqual(['down', 'up', 'open', 'collapse', 'help'])
   await ui.press({ key: 'file:proposal.md' })
-  expect(await legend(ui)).toEqual(['insert', 'helix', 'back', 'help'])
+  expect(await legend(ui)).toEqual(['insert', 'helix', 'back', 'collapse', 'help'])
   expect((await ui.find({ key: 'key-insert' }))?.text).toContain('editar aqui')
   // i opens the quick edit; in its field no key of the map is armed (INSERT).
   await ui.press({ key: 'key-insert' })
@@ -315,7 +315,7 @@ test('each tab draws (and arms) only its keys', async ($, on) => {
   await ui.press({ key: 'edit-cancel' })
   expect(await ui.find({ key: 'edit-file' })).toBeUndefined()
   await ui.press({ key: 'tab-deps' })
-  expect(await legend(ui)).toEqual(['help'])
+  expect(await legend(ui)).toEqual(['collapse', 'help'])
 
   // 5–9 do nothing in CODE: only a trap holds them, so they stay in the pane.
   // a no longer opens Files. Every letter and digit is armed once.
@@ -327,7 +327,7 @@ test('each tab draws (and arms) only its keys', async ($, on) => {
     expect(buttons.some(one => one.key === `trap-${key}`)).toBe(true)
   }
   const all = buttons.map(one => (one.props as { hotkey?: string }).hotkey).filter(Boolean)
-  expect([...all].sort()).toEqual([...'abcdefghijklmnopqrstuvwxyz0123456789'].sort())
+  expect([...all].sort()).toEqual([...'abcdefghijklmnopqrstuvwxyz0123456789-'].sort())
   // The old chords are gone: alt+x (plugin:install) is no Button's action.
   const actions = (await ui.findAll({ type: 'Button' })).map(one => (one.props as { action?: string }).action)
   expect(actions.filter(Boolean).sort()).toEqual([
@@ -538,4 +538,50 @@ test('the Changes filter', async ($, on) => {
   await ui.press({ key: 'filter-clear' })
   expect((await rows()).length).toBe(3)
   await ui.unmount()
+})
+
+// ── Collapse ([-] / -) ──────────────────────────────────────────────────────
+
+const bandOf = ($: Engine) =>
+  $.ui.mount({
+    plugin: 'spec',
+    component: 'AbovePrompt',
+    requestId: 'band',
+    props: {
+      hasSurvey: false,
+      isCollapsed: false,
+      isWorking: false,
+      maxRows: 3,
+      bodyColumns: 120,
+      scroll: { offset: 0, bodyRows: 3 },
+      view: {},
+    },
+    surface: 'terminal',
+  } as never)
+
+test('- closes the pane into a row above the prompt; the row reopens it focused', async ($, on) => {
+  const w = world(on)
+  const ui = await start($, w, true)
+
+  const before = await bandOf($)
+  expect(await before.find({ key: 'reopen' })).toBeUndefined()
+  // Open, an unseen Button keeps the chord alive for a hidden dock tab.
+  expect(await before.find({ key: 'enter-hidden' })).toBeDefined()
+  await before.unmount()
+
+  expect((await ui.find({ key: 'collapse' }))?.text).toBe('[-]')
+  await ui.press({ key: 'key-collapse' }) // - in CODE
+  await ui.unmount()
+
+  const band = await bandOf($)
+  const row = await band.find({ key: 'reopen' })
+  expect(row?.text).toBe('── claude-spec [+] alt+9 abre')
+  w.opened.length = 0
+  await band.press({ key: 'reopen' })
+  expect(w.opened.some(one => one.focus === true)).toBe(true)
+  await band.unmount()
+
+  const after = await bandOf($)
+  expect(await after.find({ key: 'reopen' })).toBeUndefined()
+  await after.unmount()
 })

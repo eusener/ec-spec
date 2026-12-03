@@ -12,7 +12,7 @@ O mod continua levando o tema do Omarchy ao Claude Code inteiro (`$.theme.set`),
 
 ## Painel
 
-`/spec` abre ou fecha o painel. Ele abre sozinho quando a pasta da sessão tem `openspec/` e o terminal tem 144 colunas ou mais. Atualiza a cada 8 segundos e logo depois de cada chamada de ferramenta que mexe numa change.
+`/spec` abre ou fecha o painel. O `[-]` no canto do cabeçalho (ou `-` no CODE) recolhe o painel: a doca fecha, a conversa fica com a largura toda, e uma linha `── claude-spec [+] alt+9 abre` acima do prompt traz o painel de volta, com um clique ou `alt+9`, na mesma aba e com o mesmo cursor. Ele abre sozinho quando a pasta da sessão tem `openspec/` e o terminal tem 144 colunas ou mais. Atualiza a cada 8 segundos e logo depois de cada chamada de ferramenta que mexe numa change.
 
 A primeira linha é a régua `── claude-spec v<versão> ───`, com a etiqueta `CODE` (ou `INSERT`) quando o painel tem o teclado e o botão de atualizar na ponta. Embaixo vêm as abas numeradas (`1 Changes  2 Detalhe  3 Arquivos  4 Deps`). O rodapé, preso ao fim do painel, tem uma linha só com as teclas que valem ali: em NORMAL, `alt+9 entrar · alt+5-7 abas`; em CODE, as teclas da aba, depois as comuns, e `0 ajuda` na ponta.
 
@@ -73,6 +73,7 @@ A aba Arquivos não tem `alt+`: abra pelo `3` em CODE, pelo clique na aba ou pel
 | `g` | vai à primeira linha; na primeira, vai à última |
 | `1`–`4` | Changes, Detalhe, Arquivos, Deps (`5`–`9` não fazem nada) |
 | `0` | abre e fecha a ajuda com todas as teclas, no lugar da aba |
+| `-` | recolhe o painel, como o `[-]` do cabeçalho |
 | `r` | atualiza |
 | `f` | filtro (Changes) |
 | `n` / `i` | campo de nova change (Changes; `n` também no Detalhe) |

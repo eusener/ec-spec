@@ -143,6 +143,8 @@ declare module 'claude-code' {
       doc: Shaped<Doc>
       theme: Shaped<ThemeInfo>
       mode: Shaped<ModeName>
+      /** True after [-], `-` or the command closed the pane: a band row offers the way back. */
+      closed: Shaped<boolean>
     }
   }
 }

@@ -88,6 +88,8 @@ const project = atom({ plugin: 'spec', key: 'project' } as const, EMPTY_PROJECT,
 })
 // NORMAL (the prompt has the keys), CODE (the pane has them), INSERT (a field has them).
 const modeAtom = atom({ plugin: 'spec', key: 'mode' } as const, 'normal' as ModeName, { shape: 'mode-1' })
+// True after [-], `-` or the command closed the pane: a row above the prompt offers the way back.
+const closedAtom = atom({ plugin: 'spec', key: 'closed' } as const, false, { shape: 'closed-1' })
 const doc = atom({ plugin: 'spec', key: 'doc' } as const, EMPTY_DOC, { shape: 'doc-1' })
 const activity = atom({ plugin: 'spec', key: 'activity' } as const, EMPTY_ACTIVITY, {
   shape: 'activity-1',
@@ -769,14 +771,27 @@ export const changeOfCall = (tool: string, input: Record<string, unknown>): Acti
 }
 
 
-const openPane = ($: Engine, isFocusAsked = false) =>
-  $.ui.open({
+const openPane = async ($: Engine, isFocusAsked = false) => {
+  await $.ui.open({
     id: PANE,
     title: TITLE,
     columns: 46,
     backgroundColor: 'transparent',
     ...(isFocusAsked ? { focus: true as const } : {}),
   })
+  await update($, closedAtom, () => false)
+}
+
+/**
+ * Collapses the pane: closes the dock (the conversation takes the whole width)
+ * and leaves the way back in one row above the prompt. Tab, cursor and filter stay in
+ * the view, so the pane comes back as it was.
+ */
+const closePane = async ($: Engine): Promise<void> => {
+  await $.ui.close({ id: PANE }).catch(() => undefined)
+  await update($, closedAtom, () => true)
+  await syncMode($)
+}
 
 const focusField = async ($: Engine, key: string): Promise<void> => {
   insertField = FIELDS.has(key) ? key : ''
@@ -951,7 +966,7 @@ export const register: Register = on => {
     const isOpen = (await $.ui.panes()).some(pane => pane.id === PANE)
 
     if (isOpen) {
-      await $.ui.close({ id: PANE })
+      await closePane($)
 
       return { text: 'Painel do OpenSpec fechado.' }
     }
@@ -999,6 +1014,40 @@ export const register: Register = on => {
     void refresh($)
 
     return ran
+  }).catch(($, e, next) => next(e))
+
+  // The band carries the chord that enters the pane when the pane cannot:
+  // collapsed ([-] or -), one row with the way back; open, an unseen Button.
+  // The status line takes no Button, and a closed or hidden pane draws none.
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    if (e.plugin !== PLUGIN || e.props.hasSurvey) {
+      return next(e)
+    }
+    const { Box, Text, Button } = $.ui.resolve(e)
+
+    // Open but on a hidden tab of the dock, the pane draws no Button: this
+    // unseen one keeps its chord alive. A drawn pane's Button wins over it.
+    if (!(await read($, closedAtom))) {
+      return (
+        <Box width={0} height={0} overflow="hidden">
+          <Button key="enter-hidden" plain action={CHORDS.enter.action} onPress={() => openPane($, true)}>
+            <Text> </Text>
+          </Button>
+        </Box>
+      )
+    }
+
+    return (
+      <Box flexDirection="row" height={1} overflow="hidden">
+        <Button key="reopen" plain action={CHORDS.enter.action} onPress={() => openPane($, true)}>
+          <Text color={TONE.dim}>── </Text>
+          <Text color={TONE.brand}>{TITLE} </Text>
+          <Text color={TONE.dim}>[+] </Text>
+          <Text color={TONE.brand}>alt+{CHORDS.enter.chord}</Text>
+          <Text color={TONE.dim}> abre</Text>
+        </Button>
+      </Box>
+    )
   }).catch(($, e, next) => next(e))
 
   on('ui.render', { component: 'StatusLine' }, async ($, e, next) => {
@@ -1470,7 +1519,7 @@ export const register: Register = on => {
 
     // ── Header: one rule, the mode chip and refresh ──
     const modeChip = mode === 'normal' ? undefined : chip(mode.toUpperCase())
-    const head = rule(TITLE, version, width, 2 + (hk('r') === undefined ? 0 : 3) + (modeChip === undefined ? 0 : modeChip.text.length + 1))
+    const head = rule(TITLE, version, width, 2 + (hk('r') === undefined ? 0 : 3) + 4 + (modeChip === undefined ? 0 : modeChip.text.length + 1))
     const segText = (seg: Seg, key?: string) => (
       <Text key={key} color={seg.color} backgroundColor={seg.backgroundColor} bold={seg.bold === true}>
         {seg.text}
@@ -1498,6 +1547,10 @@ export const register: Register = on => {
             <Text> </Text>
             <Button key="refresh" plain hotkey={hk('r')} onPress={() => refresh($)}>
               <Text color={TONE.brand}>{ICON.refresh}</Text>
+            </Button>
+            <Text> </Text>
+            <Button key="collapse" plain onPress={() => closePane($)}>
+              <Text color={TONE.dim}>[-]</Text>
             </Button>
           </Box>
         </Box>
@@ -2070,6 +2123,7 @@ export const register: Register = on => {
         {helpLine('1-4', 'Changes · Detalhe · Arquivos · Deps', 'h-tabs')}
         {helpLine('r', 'atualiza', 'h-r')}
         {helpLine('0', 'abre e fecha esta ajuda', 'h-0')}
+        {helpLine('-', 'recolhe o painel numa linha acima do prompt', 'h-collapse')}
         {helpLine('esc', 'volta ao prompt (NORMAL)', 'h-esc')}
         <Box marginTop={1}>
           <Text key="help-tab" color={TONE.dim} bold>
@@ -2154,7 +2208,10 @@ export const register: Register = on => {
                 </Button>
               ))}
             </Box>
-            <Box flexShrink={0} marginLeft={1}>
+            <Box flexShrink={0} marginLeft={1} flexDirection="row" columnGap={2}>
+              <Button key="key-collapse" plain hotkey={hk('-')} onPress={() => closePane($)}>
+                {keyText('-', 'recolher')}
+              </Button>
               <Button key="key-help" plain hotkey={hk('0')} onPress={() => patch($, { help: !chosen.help })}>
                 {keyText('0', showHelp ? 'fechar' : 'ajuda')}
               </Button>
