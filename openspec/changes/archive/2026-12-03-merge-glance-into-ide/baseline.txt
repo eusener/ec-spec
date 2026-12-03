@@ -1,0 +1,24 @@
+# Linha de base (2026-12-03)
+
+## ide 0.6.0
+(pass) NORMAL: header rule without folder or branch, numbered tabs, entry chords
+(pass) CODE in Git: tab keys first, 0 ajuda last; at 30 columns one row each
+(pass) each tab draws (and arms) only its keys
+(pass) c out of the Git tab commits nothing; z on the main worktree asks nothing
+(pass) alt+<tab>: a hidden tab switches in NORMAL, the shown one enters CODE; alt+0 enters
+(pass) abort: z, z aborts; z, j, z does not
+(pass) nosso by the cursor: l, l
+(pass) merge: l, l merges; l, k does not
+(pass) remove worktree: z, z
+(pass) the status line shows only the mode, and ide.mode follows it
+(pass) 0 opens the grouped help in place of the tab, 0 closes it
+(pass) the Files filter: this folder only, cleared by a folder or tab change
+(pass) the Diffs filter goes by path
+(pass) git missing: says how to fix it
+(pass) not a repository: suggests git init
+(pass) - closes the pane into a row above the prompt; the row reopens it focused
+(pass) Projeto shows what project-glance published, and says so without it → adaptado em 3.3: "Projeto: the ide alone reads the project; a stale project.json is ignored" (sem arquivo)
+(pass) the pane browses, stages, and opens Helix in a zoomed herdr pane
+
+## project-glance 0.4.0
+(pass) collects git and stack, prints the summary and publishes it for the ide → movido em 2.2: "collects git and stack and prints the summary" (tests/project.test.tsx, sem o project.json)
