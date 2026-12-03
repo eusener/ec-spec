@@ -17,11 +17,12 @@ Mod do Claude Code para trabalhar com OpenSpec: um painel nas cores do tema do O
    claude plugin install spec --marketplace eusener/claude-spec
    ```
 
-3. Atalhos alt+letra: clone o repositório e rode o script, que junta os bindings ao `~/.claude/keybindings.json` sem apagar os existentes:
+3. Atalhos `alt+9` (entrar no painel) e `alt+5`–`7` (abas): clone o repositório e rode o script, que junta os bindings ao `~/.claude/keybindings.json` sem apagar os existentes. Quem vem de uma versão anterior à 0.4.0 tira os atalhos antigos com `--prune`:
 
    ```
    git clone https://github.com/eusener/claude-spec.git ~/Projects/claude-mods/claude-spec
    ~/Projects/claude-mods/claude-spec/scripts/install-keybindings.sh
+   ~/Projects/claude-mods/claude-spec/scripts/install-keybindings.sh spec --prune
    ```
 
 Requisitos: o CLI `openspec` no PATH e uma Nerd Font no terminal.
