@@ -1,0 +1,3 @@
+# Linha de base (2026-12-03)
+ide 26 pass 0 fail validate-ok
+spec 28 pass 0 fail validate-ok

@@ -1,0 +1,24 @@
+## MODIFIED Requirements
+
+### Requirement: Origem dos tokens comuns
+O ec-ide SHALL manter a origem do arquivo de tokens e ícones comuns (nomes de cor, os três acentos, glifos e os pedaços de desenho compartilhados). O ec-spec MUST levar uma cópia idêntica byte a byte desse arquivo, e o arquivo MUST dizer, no cabeçalho, que a origem é o ec-ide.
+
+#### Scenario: Cópias iguais
+- **WHEN** o release do ide e o do spec estão publicados
+- **THEN** o arquivo de tokens do spec é idêntico byte a byte ao do ide, e o cabeçalho dos dois tem a linha que começa com `// Origem: ec-ide/mods/ec-ide/hooks/ui-kit.ts.`
+
+### Requirement: Conferência da cópia no release
+O release do ec-spec MUST comparar a cópia com o arquivo do ec-ide clonado ao lado dele e parar, antes de mexer na versão, quando os dois divergirem. Quando o ec-ide não estiver na máquina, o release SHALL avisar que não conferiu a cópia e seguir. O release do ec-ide SHALL passar na mesma conferência, já que a origem é o próprio arquivo.
+
+#### Scenario: Cópia divergente
+- **WHEN** o arquivo de tokens do ec-spec difere do arquivo do ec-ide na mesma máquina e a pessoa roda o release do spec
+- **THEN** o release para antes de mexer na versão, aponta a divergência e mostra o comando para copiar a origem
+
+#### Scenario: Origem ausente
+- **WHEN** o repositório do ec-ide não está ao lado do ec-spec e a pessoa roda o release do spec
+- **THEN** o release avisa que não conferiu a cópia e segue
+
+#### Scenario: Release sem o glance
+- **WHEN** o clone do claude-project-glance não está na máquina e a pessoa roda o release do ide ou do spec
+- **THEN** a conferência da cópia funciona igual, sem citar o claude-project-glance
+

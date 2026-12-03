@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Define como a pessoa usa os painéis dos mods claude-ide e claude-spec só pelo teclado, num modelo modal no estilo vim: NORMAL no prompt, CODE no painel, com um mapa de teclas comum aos dois.
+Define como a pessoa usa os painéis dos mods ec-ide e ec-spec só pelo teclado, num modelo modal no estilo vim: NORMAL no prompt, CODE no painel, com um mapa de teclas comum aos dois.
 
 ## Requirements
 
@@ -22,7 +22,7 @@ Cada painel SHALL ter dois modos. Em NORMAL, o teclado pertence ao prompt e as t
 - **THEN** o foco volta ao prompt e o painel mostra o modo NORMAL
 
 ### Requirement: Entrar no CODE pelo prompt
-Cada mod SHALL ter um único atalho `ctrl+x <dígito>` que, do prompt, abre o painel (se fechado ou recolhido) e o põe em CODE: `ctrl+x 0` no claude-ide e `ctrl+x 9` no claude-spec. O atalho de uma aba que já está à mostra MUST pôr o painel em CODE; o de uma aba escondida troca de aba e mantém o modo. Com o painel numa aba escondida da doca, o atalho de entrar e os de aba MUST trazê-lo à frente, em CODE. O cursor, o filtro e o texto dos campos sobrevivem à ida e volta entre NORMAL e CODE.
+Cada mod SHALL ter um único atalho `ctrl+x <dígito>` que, do prompt, abre o painel (se fechado ou recolhido) e o põe em CODE: `ctrl+x 0` no ec-ide e `ctrl+x 9` no ec-spec. O atalho de uma aba que já está à mostra MUST pôr o painel em CODE; o de uma aba escondida troca de aba e mantém o modo. Com o painel numa aba escondida da doca, o atalho de entrar e os de aba MUST trazê-lo à frente, em CODE. O cursor, o filtro e o texto dos campos sobrevivem à ida e volta entre NORMAL e CODE.
 
 #### Scenario: ctrl+x 9 com o painel fechado
 - **WHEN** o painel do spec está fechado e a pessoa pressiona `ctrl+x 9` no prompt

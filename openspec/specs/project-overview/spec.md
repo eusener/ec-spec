@@ -2,12 +2,12 @@
 
 ## Purpose
 
-Mostra, na aba Projeto do claude-ide e no comando `/projeto`, o essencial do projeto em que a sessão está (identidade, estado do git, linguagens e stack), coletado pelo próprio ide, sem outro plugin.
+Mostra, na aba Projeto do ec-ide e no comando `/ec-projeto`, o essencial do projeto em que a sessão está (identidade, estado do git, linguagens e stack), coletado pelo próprio ide, sem outro plugin.
 
 ## Requirements
 
 ### Requirement: Aba Projeto sem outro plugin
-A aba Projeto SHALL mostrar os dados do projeto com só o claude-ide instalado. O ide MUST NOT ler `project.json` nem depender de outro plugin para essa aba.
+A aba Projeto SHALL mostrar os dados do projeto com só o ec-ide instalado. O ide MUST NOT ler `project.json` nem depender de outro plugin para essa aba.
 
 #### Scenario: Só o ide instalado
 - **WHEN** o project-glance não está instalado e a pessoa abre a aba Projeto (`5` em CODE ou `ctrl+x 8`)
@@ -43,7 +43,7 @@ A stack SHALL listar, sem repetir e nesta ordem: até 3 frameworks do `package.j
 - **THEN** a aba mostra `v1.4.2` e a stack `React · pnpm`
 
 ### Requirement: Quando os dados são atualizados
-Os dados do projeto SHALL ser lidos de novo ao iniciar a sessão, ao fim de cada turno, ao mudar de diretório, a cada 20 segundos, ao tocar em atualizar (`r`) e ao rodar `/projeto`. Duas leituras MUST NOT rodar ao mesmo tempo: um pedido que chega durante uma leitura agenda uma única leitura nova logo depois dela, e quem pediu espera essa leitura. Cada comando da leitura tem limite de 10 segundos.
+Os dados do projeto SHALL ser lidos de novo ao iniciar a sessão, ao fim de cada turno, ao mudar de diretório, a cada 20 segundos, ao tocar em atualizar (`r`) e ao rodar `/ec-projeto`. Duas leituras MUST NOT rodar ao mesmo tempo: um pedido que chega durante uma leitura agenda uma única leitura nova logo depois dela, e quem pediu espera essa leitura. Cada comando da leitura tem limite de 10 segundos.
 
 #### Scenario: Commit feito pelo Claude
 - **WHEN** o Claude faz um commit durante um turno
@@ -57,15 +57,15 @@ Os dados do projeto SHALL ser lidos de novo ao iniciar a sessão, ao fim de cada
 - **WHEN** o `git ls-files` passa de 10 segundos ou o `git` não está instalado
 - **THEN** a seção afetada fica sem dado, as outras aparecem e o painel continua respondendo
 
-### Requirement: Comando /projeto
-`/projeto` SHALL ser um comando do claude-ide que pede uma leitura, espera ela terminar e imprime no chat o resumo do projeto (nome, versão, caminho, git, remoto, último commit, linguagens e stack), com o painel aberto, recolhido ou sem doca. Sem nenhum dado, ele imprime `Não consegui ler o projeto.`
+### Requirement: Comando /ec-projeto
+`/ec-projeto` SHALL ser um comando do ec-ide que pede uma leitura, espera ela terminar e imprime no chat o resumo do projeto (nome, versão, caminho, git, remoto, último commit, linguagens e stack), com o painel aberto, recolhido ou sem doca. Sem nenhum dado, ele imprime `Não consegui ler o projeto.`
 
 #### Scenario: /projeto logo no início
-- **WHEN** a primeira leitura da sessão ainda não terminou e a pessoa roda `/projeto`
+- **WHEN** a primeira leitura da sessão ainda não terminou e a pessoa roda `/ec-projeto`
 - **THEN** o comando espera a leitura e imprime o resumo, nunca um resumo vazio
 
 #### Scenario: Painel recolhido
-- **WHEN** o painel está recolhido e a pessoa roda `/projeto`
+- **WHEN** o painel está recolhido e a pessoa roda `/ec-projeto`
 - **THEN** o chat recebe o resumo e o painel continua recolhido
 
 ### Requirement: Lugar único do estado do git

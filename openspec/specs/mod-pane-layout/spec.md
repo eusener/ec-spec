@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Define a linguagem visual e a distribuição das informações nos painéis do claude-ide e do claude-spec, alinhadas à faixa do project-glance, e como esses painéis comunicam estados vazios e erros.
+Define a linguagem visual e a distribuição das informações nos painéis do ec-ide e do ec-spec, alinhadas à faixa do project-glance, e como esses painéis comunicam estados vazios e erros.
 
 ## Requirements
 
@@ -29,7 +29,7 @@ O cabeçalho de cada painel SHALL ocupar uma linha no formato da régua do glanc
 
 #### Scenario: Cabeçalho do spec
 - **WHEN** o painel do spec abre em NORMAL numa pasta com OpenSpec
-- **THEN** a primeira linha é `── claude-spec v<versão do plugin.json> ───…` seguida só do botão de atualizar
+- **THEN** a primeira linha é `── ec-spec v<versão do plugin.json> ───…` seguida só do botão de atualizar
 
 ### Requirement: Abas numeradas
 A linha das abas SHALL mostrar cada aba com o número da sua posição e o rótulo (`1 Arquivos  2 Diffs  3 Trees  4 Git`; `1 Changes  2 Detalhe  3 Arquivos  4 Deps`). A aba ativa usa `inverseText` sobre `claude`. Nenhum atalho do prompt ou letra MUST aparecer nos rótulos das abas. Em CODE, quando as teclas `1`–`4` estão armadas, o próprio engine desenha o número como `1: ` antes do rótulo, e o painel não repete o número.
@@ -94,11 +94,11 @@ O cabeçalho de cada painel SHALL ter um `[-]` na ponta direita, e a tecla `-` e
 - **THEN** o painel fecha
 
 ### Requirement: Linha do painel recolhido
-Enquanto o painel estiver recolhido (pelo `[-]`, pelo `-` ou pelo `/spec` ou `/sidebar`), a faixa acima do prompt SHALL mostrar uma linha `── claude-spec [+] ctrl+x 9 abre` (no ide, `── claude-ide [+] ctrl+x 0 abre`). Um clique nela ou o atalho reabre o painel em CODE na mesma aba, com o mesmo cursor e filtro. Com o painel aberto, a linha MUST NOT aparecer.
+Enquanto o painel estiver recolhido (pelo `[-]`, pelo `-` ou pelo `/ec-spec` ou `/ec-sidebar`), a faixa acima do prompt SHALL mostrar uma linha `── ec-spec [+] ctrl+x 9 abre` (no ide, `── ec-ide [+] ctrl+x 0 abre`). Um clique nela ou o atalho reabre o painel em CODE na mesma aba, com o mesmo cursor e filtro. Com o painel aberto, a linha MUST NOT aparecer.
 
 #### Scenario: Linha depois de recolher
 - **WHEN** a pessoa recolhe o spec com `-`
-- **THEN** a faixa acima do prompt mostra `── claude-spec [+] ctrl+x 9 abre`
+- **THEN** a faixa acima do prompt mostra `── ec-spec [+] ctrl+x 9 abre`
 
 #### Scenario: Reabrir pelo atalho
 - **WHEN** o spec está recolhido e a pessoa pressiona `ctrl+x 9`
