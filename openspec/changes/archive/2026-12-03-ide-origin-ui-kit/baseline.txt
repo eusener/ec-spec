@@ -1,0 +1,6 @@
+# Linha de base (2026-12-03)
+ide 26 pass 0 fail validate-ok
+spec 28 pass 0 fail validate-ok
+5218bcb759bf9afacfa812f887b678120ecee7d6  claude-ide/mods/ide/hooks/ui-kit.ts
+5218bcb759bf9afacfa812f887b678120ecee7d6  claude-spec/mods/spec/hooks/ui-kit.ts
+5218bcb759bf9afacfa812f887b678120ecee7d6  claude-project-glance/mods/project-glance/hooks/ui-kit.ts
