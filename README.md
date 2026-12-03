@@ -46,7 +46,7 @@ Na máquina onde o mod é editado (os arquivos ficam em `mods/spec/`):
 
    O script valida, roda os testes, sobe a versão em `plugin.json`, commita, cria a tag `spec-v<versão>`, faz o push e atualiza a cópia instalada nesta máquina. Só roda no branch `main` e só quando há mudança não commitada em `mods/spec/`.
 
-   Antes de publicar, o `scripts/check-ui-kit.sh` compara `mods/spec/hooks/ui-kit.ts` com a origem em `../claude-project-glance/mods/project-glance/hooks/ui-kit.ts`. O clone do [claude-project-glance](https://github.com/eusener/claude-project-glance) precisa continuar em `~/Projects/claude-mods/`, ao lado deste, mesmo sem o plugin instalado (ele foi incorporado ao claude-ide 0.7.0).
+   Antes de publicar, o `scripts/check-ui-kit.sh` compara `mods/spec/hooks/ui-kit.ts` com a origem em `../claude-ide/mods/ide/hooks/ui-kit.ts`, então o [claude-ide](https://github.com/eusener/claude-mods) precisa estar clonado em `~/Projects/claude-mods/`, ao lado deste. Sem ele, o release avisa que não conferiu a cópia e segue. Para mudar o `ui-kit.ts`, edite a origem no claude-ide, publique o ide e copie para cá.
 
 Nas outras máquinas:
 
