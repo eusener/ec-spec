@@ -1,6 +1,6 @@
 # claude-spec
 
-Mod do Claude Code para trabalhar com OpenSpec: um painel nas cores da faixa do [project-glance](https://github.com/eusener/claude-project-glance), com teclado modal no estilo vim, que mostra as changes em execução, as tarefas e as dependências, e uma extensão das skills `openspec-*` que acrescenta o `INTENT.md` e a revisão elephant-goldfish. Detalhes em [mods/spec/README.md](mods/spec/README.md).
+Mod do Claude Code para trabalhar com OpenSpec: um painel nas cores comuns aos mods, com teclado modal no estilo vim, que mostra as changes em execução, as tarefas e as dependências, e uma extensão das skills `openspec-*` que acrescenta o `INTENT.md` e a revisão elephant-goldfish. Detalhes em [mods/spec/README.md](mods/spec/README.md).
 
 <p>
   <img src="docs/screenshots/spec-normal.png" alt="Painel do claude-spec em NORMAL, aba Changes" width="420">
@@ -30,7 +30,7 @@ Mod do Claude Code para trabalhar com OpenSpec: um painel nas cores da faixa do 
    ~/Projects/claude-mods/claude-spec/scripts/install-keybindings.sh spec --prune
    ```
 
-Requisitos: o CLI `openspec` no PATH e uma Nerd Font no terminal.
+Requisitos: o CLI `openspec` no PATH e uma Nerd Font no terminal. Nenhum outro mod é necessário: o spec funciona sozinho ou ao lado do [claude-ide](https://github.com/eusener/claude-mods).
 
 ## Atualizar
 
@@ -45,6 +45,8 @@ Na máquina onde o mod é editado (os arquivos ficam em `mods/spec/`):
    ```
 
    O script valida, roda os testes, sobe a versão em `plugin.json`, commita, cria a tag `spec-v<versão>`, faz o push e atualiza a cópia instalada nesta máquina. Só roda no branch `main` e só quando há mudança não commitada em `mods/spec/`.
+
+   Antes de publicar, o `scripts/check-ui-kit.sh` compara `mods/spec/hooks/ui-kit.ts` com a origem em `../claude-project-glance/mods/project-glance/hooks/ui-kit.ts`. O clone do [claude-project-glance](https://github.com/eusener/claude-project-glance) precisa continuar em `~/Projects/claude-mods/`, ao lado deste, mesmo sem o plugin instalado (ele foi incorporado ao claude-ide 0.7.0).
 
 Nas outras máquinas:
 

@@ -1,6 +1,6 @@
 # claude-spec
 
-Painel lateral para o OpenSpec, nas cores da faixa do project-glance e com teclado modal no estilo vim, e uma extensão das skills `openspec-*`: toda change nasce com um `INTENT.md` e passa por uma revisão elephant-goldfish antes da implementação.
+Painel lateral para o OpenSpec, nas cores comuns aos mods e com teclado modal no estilo vim, e uma extensão das skills `openspec-*`: toda change nasce com um `INTENT.md` e passa por uma revisão elephant-goldfish antes da implementação.
 
 O nome técnico é `spec`, porque o Claude Code reserva o prefixo `claude-` para plugins da Anthropic. O cabeçalho do painel mostra `claude-spec` e a versão do `plugin.json`.
 
@@ -11,7 +11,7 @@ O nome técnico é `spec`, porque o Claude Code reserva o prefixo `claude-` para
 
 ## Cores
 
-O painel e a linha de status pintam só com os nomes de cor do tema do Claude Code (`claude`, `subtle`, `text`, `success`, `warning`, `error`) e os três acentos da faixa do project-glance (roxo para git, azul para dependências e links, âmbar para revisão e avisos), definidos em `hooks/ui-kit.ts`. Esse arquivo é uma cópia idêntica do que está em `claude-project-glance/mods/project-glance/hooks/ui-kit.ts`, e o `scripts/release.sh` confere a cópia antes de publicar. Trocar o tema do Claude Code repinta o painel na hora.
+O painel e a linha de status pintam só com os nomes de cor do tema do Claude Code (`claude`, `subtle`, `text`, `success`, `warning`, `error`) e os três acentos comuns aos mods (roxo para git, azul para dependências e links, âmbar para revisão e avisos), definidos em `hooks/ui-kit.ts`. Esse arquivo é uma cópia idêntica do que está em `claude-project-glance/mods/project-glance/hooks/ui-kit.ts`, e o `scripts/release.sh` confere a cópia antes de publicar: por isso o clone desse repositório fica ao lado do claude-spec, mesmo com o plugin project-glance desinstalado. Trocar o tema do Claude Code repinta o painel na hora.
 
 O mod continua levando o tema do Omarchy ao Claude Code inteiro (`$.theme.set`), conferindo `theme.generation` a cada 2 segundos. Isso muda o tema global, não as cores fixas do painel.
 
@@ -53,7 +53,7 @@ A aba Deps mostra as dependências entre changes, a ordem sugerida e os artefato
 
 <img src="../../docs/screenshots/spec-code-deps.png" alt="Aba Deps em CODE" width="420">
 
-Recolhido, o painel vira uma linha acima do prompt, logo antes da faixa do glance:
+Recolhido, o painel vira uma linha acima do prompt:
 
 <img src="../../docs/screenshots/band-collapsed.png" alt="Painel recolhido numa linha acima do prompt" width="860">
 
@@ -65,7 +65,7 @@ O painel funciona como o vim:
 - **CODE**: o painel tem o teclado. As teclas soltas agem nele e não vão para o prompt. `esc` volta ao NORMAL.
 - **INSERT**: um campo do painel tem o teclado (nova change, filtro, edição rápida). Nenhuma tecla do mapa age. Enter confirma e volta ao CODE; `esc` vai ao prompt sem perder o texto.
 
-O modo aparece na régua do painel, na linha de status (`CODE · spec`, `INSERT · spec`) e no chip da faixa do project-glance. Para isso, o painel grava o modo em `$XDG_RUNTIME_DIR/claude-mods/<sessão>/spec.mode`.
+O modo aparece na régua do painel, na linha de status (`CODE · spec`, `INSERT · spec`). Além disso, o painel grava o modo em `$XDG_RUNTIME_DIR/claude-mods/<sessão>/spec.mode`.
 
 ### Pelo prompt (NORMAL)
 
