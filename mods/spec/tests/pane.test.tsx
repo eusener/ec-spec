@@ -6,7 +6,7 @@ const PANE = {
   requestId: 'spec',
   props: {
     title: 'claude-spec',
-    isFocused: false,
+    isFocused: true,
     bodyColumns: 44,
     placement: 'dock',
     scroll: { offset: 0, bodyRows: 40 },
@@ -128,10 +128,10 @@ test('the pane lists changes, their review and dependencies, and its keys send p
     // Changes: both listed, the first selected; the keys' legend is drawn.
     expect((await ui.find({ key: 'change:add-auth' }))?.text).toContain('add-auth')
     expect((await ui.find({ key: 'change:add-billing' }))?.text).toContain('add-billing')
-    expect((await ui.find({ key: 'key-review' }))?.text).toContain('alt+v revisar')
-    expect((await ui.find({ key: 'key-apply' }))?.text).toContain('alt+x executar')
+    expect((await ui.find({ key: 'key-review' }))?.text).toContain('revisar')
+    expect((await ui.find({ key: 'key-apply' }))?.text).toContain('executar')
 
-    // alt+k walks to add-billing; its detail shows the intent, the blocked
+    // j walks to add-billing; its detail shows the intent, the blocked
     // dependency and the open review question.
     await ui.press({ key: 'key-down' })
     await ui.press({ key: 'tab-detail' })
@@ -147,7 +147,8 @@ test('the pane lists changes, their review and dependencies, and its keys send p
     expect((await ui.find({ type: 'Text', text: /bloqueia add-billing/ }))?.text).toBeTruthy()
     expect((await ui.find({ type: 'Text', text: /accounts:/ }))?.text).toBeTruthy()
 
-    // Review sends the elephant-goldfish prompt for the selected change.
+    // Review (v) sends the elephant-goldfish prompt for the selected change.
+    await ui.press({ key: 'tab-detail' })
     await ui.press({ key: 'key-review' })
     expect(submitted.at(-1)).toContain('spec:review')
     expect(submitted.at(-1)).toContain('"add-billing"')
@@ -159,15 +160,16 @@ test('the pane lists changes, their review and dependencies, and its keys send p
     await ui.press({ key: 'key-apply' })
     expect(submitted.at(-1)).toContain('openspec-apply-change')
 
-    // Archive arms, then sends.
+    // Archive (z, in Changes) arms, then sends.
+    await ui.press({ key: 'tab-changes' })
     await ui.press({ key: 'key-archive' })
+    expect((await ui.find({ key: 'key-archive' }))?.text).toContain('arquivar? z de novo')
     expect(submitted.at(-1)).toContain('openspec-apply-change')
     await ui.press({ key: 'key-archive' })
     expect(submitted.at(-1)).toContain('openspec-archive-change')
 
     // Back to the first change for the next surface.
     await ui.press({ key: 'key-up' })
-    await ui.press({ key: 'tab-changes' })
     await ui.unmount()
   }
 

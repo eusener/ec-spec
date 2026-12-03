@@ -55,8 +55,14 @@ export type Project = {
   changes: Change[]
   /** Archived change names, without their date prefix too. */
   archived: string[]
+  /** What failed, as the command said it (first line); '' when nothing did. */
   error: string
+  /** Why `openspec list` gave no answer: the CLI is missing, or it failed. */
+  errorKind: '' | 'missing' | 'failed'
 }
+
+/** NORMAL (the prompt has the keys), CODE (the pane has them), INSERT (a field has them). */
+export type ModeName = 'normal' | 'code' | 'insert'
 
 /** The change the session last touched, from the tool calls it made. */
 export type Activity = {
@@ -85,6 +91,14 @@ export type View = {
   draft: string
   /** Per change, the files edited from the pane and not yet reconciled. */
   reconcile: Record<string, string[]>
+  /** The key of the row the keyboard cursor is on (CODE); '' for the first. */
+  cursor: string
+  /** The help (`0`) shows in place of the tab's body. */
+  help: boolean
+  /** The Changes list shows only names holding this, case ignored; '' for all. */
+  filter: string
+  /** The filter's field is open. */
+  isFiltering: boolean
 }
 
 /** The planning file open in the Files tab, as last read from disk. */
@@ -128,6 +142,7 @@ declare module 'claude-code' {
       activity: Shaped<Activity>
       doc: Shaped<Doc>
       theme: Shaped<ThemeInfo>
+      mode: Shaped<ModeName>
     }
   }
 }

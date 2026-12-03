@@ -8,13 +8,6 @@
         "alt+5": "settings:periodDay",
         "alt+6": "settings:periodWeek",
         "alt+7": "settings:sortByTokens",
-        "alt+i": "settings:search",
-        "alt+k": "settings:retry",
-        "alt+x": "plugin:install",
-        "alt+v": "plugin:favorite",
-        "alt+z": "plugin:toggle",
-        "alt+q": "modelPicker:thisSessionOnly",
-        "alt+8": "modelPicker:decreaseEffort",
         "alt+9": "modelPicker:increaseEffort"
       }
     }

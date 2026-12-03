@@ -16,7 +16,7 @@ const PANE = {
   surface: 'terminal',
   props: {
     title: 'claude-spec',
-    isFocused: false,
+    isFocused: true,
     bodyColumns: 44,
     placement: 'dock',
     scroll: { offset: 0, bodyRows: 40 },
@@ -177,7 +177,10 @@ test('the Files tab lists the planning files and reads them', async ($, on) => {
   await ui.press({ key: 'tab-files' })
   expect(await fileKeys(ui)).toEqual(['file:proposal.md', 'file:design.md', 'file:tasks.md'])
 
+  // The change is picked in Changes (j), and Files follows it.
+  await ui.press({ key: 'tab-changes' })
   await ui.press({ key: 'key-down' })
+  await ui.press({ key: 'tab-files' })
   expect(await fileKeys(ui)).toEqual(['file:INTENT.md', 'file:specs/accounts/spec.md', 'file:REVIEW.md'])
 
   // Open, then follow the disk.
@@ -203,6 +206,7 @@ test('the Files tab lists the planning files and reads them', async ($, on) => {
   expect((await ui.find({ key: 'file-body' }))?.props.text).toContain('Contas')
 
   // Too long for the pane: cut, and only Helix edits it.
+  await ui.press({ key: 'tab-changes' })
   await ui.press({ key: 'key-up' })
   w.files[`${AUTH}/tasks.md`] = `# Tasks\n${'x'.repeat(120000)}`
   await ui.press({ key: 'tab-files' })
@@ -236,9 +240,15 @@ test('the quick edit saves, refuses over a newer disk, and asks to reconcile', a
   // The field holds the file; moving away is refused while it is open.
   await ui.press({ key: 'act-edit' })
   expect((await ui.find({ key: 'edit-file' }))?.props.value).toBe('# Proposta\n\nLogin com senha.\n')
-  await ui.press({ key: 'key-down' })
+  // 1 in CODE (tab Changes) and alt+5 (the same Button's action) are refused.
+  await ui.press({ key: 'tab-changes' })
   expect(await ui.find({ type: 'Text', text: /proposal\.md/ })).toBeDefined()
+  expect((await ui.find({ key: 'edit-file' }))?.props.value).toBe('# Proposta\n\nLogin com senha.\n')
   expect(w.toasts.at(-1)).toContain('grave ou cancele')
+  // alt+k (settings:retry) is no longer the pane's: no Button holds it.
+  const actions = (await ui.findAll({ type: 'Button' })).map(one => (one.props as { action?: string }).action)
+  expect(actions).not.toContain('settings:retry')
+  expect(actions).not.toContain('settings:search')
 
   // Saved: the final break kept, the reading back, reconcile offered.
   await ui.input({ key: 'edit-file', text: '# Proposta\n\nLogin com passkey.' })
@@ -295,8 +305,11 @@ test('the quick edit saves, refuses over a newer disk, and asks to reconcile', a
   await ui.press({ key: 'file:proposal.md' })
   await ui.press({ key: 'act-edit' })
   await ui.input({ key: 'edit-file', text: 'outra proposta' })
+  await ui.press({ key: 'tab-changes' })
   await ui.press({ key: 'key-down' })
+  await ui.press({ key: 'tab-files' })
   expect(await ui.find({ key: 'act-reconcile' })).toBeUndefined()
+  await ui.press({ key: 'tab-changes' })
   await ui.press({ key: 'key-up' })
   await ui.press({ key: 'tab-detail' })
   const asked = w.submitted.length
@@ -377,13 +390,16 @@ test('helix opens as a herdr modal, once per file, and reconciles the change it 
   expect(w.ran.filter(argv => argv.join(' ').startsWith('herdr pane split')).length).toBe(1)
 
   // The person moves to add-auth; Helix saves add-billing's file and exits.
+  await ui.press({ key: 'tab-changes' })
   await ui.press({ key: 'key-up' })
   w.files[`${BILLING}/REVIEW.md`] = '# Revisão\n- [ ] Nova pergunta?\n'
   isAlive = false
   await clock.advance(1600)
   await ui.press({ key: 'tab-files' })
   expect(await ui.find({ key: 'act-reconcile' })).toBeUndefined()
+  await ui.press({ key: 'tab-changes' })
   await ui.press({ key: 'key-down' })
+  await ui.press({ key: 'tab-files' })
   expect(await ui.find({ key: 'act-reconcile' })).toBeDefined()
 
   // A failing `pane run` closes the pane it split.

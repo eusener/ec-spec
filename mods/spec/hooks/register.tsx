@@ -6,14 +6,26 @@ import type {
   Artifact,
   Change,
   Doc,
-  Palette,
+  ModeName,
   Project,
   Review,
   Tab,
   Task,
   View,
 } from '../types'
-import { NEON_PALETTE, NEON_THEME, currentGeneration, loadTheme, lookOf } from './omarchy-theme.js'
+import { NEON_THEME, currentGeneration, loadTheme, lookOf } from './omarchy-theme.js'
+import {
+  ICON as KIT_ICON,
+  MODE_BEAT_MS,
+  TONE,
+  chip,
+  modeDir,
+  modeLabel,
+  modeText,
+  rule,
+  tabLabel,
+} from './ui-kit.js'
+import type { Seg } from './ui-kit.js'
 
 type Engine = EngineInterface
 
@@ -32,55 +44,20 @@ const MAX_DOC_CHARS = 90000
 const HELIX_MAX_MS = 12 * 60 * 60 * 1000
 const HELIX_POLL_MS = 1500
 
-// The palette, the Omarchy theme's colors (neon without one), shared with
-// claude-ide. Raw colors: the terminal draws them as written. Each drawing
-// seats them from the `theme` atom.
-let CYAN = NEON_PALETTE.cyan
-let PINK = NEON_PALETTE.pink
-let GREEN = NEON_PALETTE.green
-let YELLOW = NEON_PALETTE.yellow
-let ORANGE = NEON_PALETTE.orange
-let PURPLE = NEON_PALETTE.purple
-let RED = NEON_PALETTE.red
-let MUTED = NEON_PALETTE.muted
-let INK = NEON_PALETTE.ink
-
-const usePalette = (palette: Palette): Palette => {
-  ;({ cyan: CYAN, pink: PINK, green: GREEN, yellow: YELLOW, orange: ORANGE } = palette)
-  ;({ purple: PURPLE, red: RED, muted: MUTED, ink: INK } = palette)
-  return palette
-}
-
-/** Seats the palette of the theme in use; a change of it redraws the reader. */
-const seatPalette = async ($: Engine): Promise<Palette> =>
-  usePalette((await read($, theme)).palette)
-
 // Nerd Font glyphs, written as escapes so no editor mangles them.
 const ICON = {
+  ...KIT_ICON,
   logo: '',
   changes: '',
   detail: '',
   deps: '',
-  check: '',
   open: '',
-  dot: '',
-  warn: '',
-  spin: '',
   play: '',
-  refresh: '',
   archive: '',
   review: '',
   intent: '',
-  plus: '',
-  link: '',
-  lock: '',
-  folder: '',
   bolt: '',
-  cross: '',
   valid: '',
-  file: '\uf15c',
-  edit: '\uf044',
-  back: '\uf060',
   sync: '\uf021',
 } as const
 
@@ -95,16 +72,22 @@ const EMPTY_VIEW: View = {
   editConflict: false,
   draft: '',
   reconcile: {},
+  cursor: '',
+  help: false,
+  filter: '',
+  isFiltering: false,
 }
 const EMPTY_DOC: Doc = { change: '', file: '', text: '', hash: '' }
-const EMPTY_PROJECT: Project = { isProject: false, root: '', changes: [], archived: [], error: '' }
+const EMPTY_PROJECT: Project = { isProject: false, root: '', changes: [], archived: [], error: '', errorKind: '' }
 const EMPTY_ACTIVITY: Activity = { change: '', what: '', at: 0 }
 
 // Change a tag when its value's fields change: a reload keeps what was stored.
-const view = atom({ plugin: 'spec', key: 'view' } as const, EMPTY_VIEW, { shape: 'view-2' })
+const view = atom({ plugin: 'spec', key: 'view' } as const, EMPTY_VIEW, { shape: 'view-3' })
 const project = atom({ plugin: 'spec', key: 'project' } as const, EMPTY_PROJECT, {
-  shape: 'project-2',
+  shape: 'project-3',
 })
+// NORMAL (the prompt has the keys), CODE (the pane has them), INSERT (a field has them).
+const modeAtom = atom({ plugin: 'spec', key: 'mode' } as const, 'normal' as ModeName, { shape: 'mode-1' })
 const doc = atom({ plugin: 'spec', key: 'doc' } as const, EMPTY_DOC, { shape: 'doc-1' })
 const activity = atom({ plugin: 'spec', key: 'activity' } as const, EMPTY_ACTIVITY, {
   shape: 'activity-1',
@@ -136,34 +119,22 @@ const followTheme = async ($: Engine, isForced = false) => {
   }
 }
 
-let isRefreshing = false
+let refreshing: Promise<void> | undefined
 let isRefreshAgain = false
 let versionRead: Promise<string> | undefined
 
 // ── Keys ────────────────────────────────────────────────────────────────────
 // A mod has no key of its own from the prompt: each alt chord borrows an
 // engine action that only acts inside one of the engine's own dialogs (usage
-// settings, /plugin, the model picker), bound in ~/.claude/keybindings.json.
-// None of them is one claude-ide borrows, so both panes can be open at once.
-// `hotkey` is the bare key that presses the same button once the pane holds
-// the keyboard.
-type Key = { chord: string; action?: string; hotkey?: string; label: string }
-
-export const KEYS = {
-  changes: { chord: '5', action: 'settings:periodDay', hotkey: '5', label: 'changes' },
-  detail: { chord: '6', action: 'settings:periodWeek', hotkey: '6', label: 'detalhe' },
-  deps: { chord: '7', action: 'settings:sortByTokens', hotkey: '7', label: 'deps' },
-  // No chord of its own: the tab button, `a` once focused, or the Detail rows.
-  files: { chord: '', hotkey: 'a', label: 'arquivos' },
-  up: { chord: 'i', action: 'settings:search', hotkey: 'i', label: 'sobe' },
-  down: { chord: 'k', action: 'settings:retry', hotkey: 'k', label: 'desce' },
-  apply: { chord: 'x', action: 'plugin:install', hotkey: 'x', label: 'executar' },
-  review: { chord: 'v', action: 'plugin:favorite', hotkey: 'v', label: 'revisar' },
-  archive: { chord: 'z', action: 'plugin:toggle', hotkey: 'z', label: 'arquivar' },
-  refresh: { chord: 'q', action: 'modelPicker:thisSessionOnly', hotkey: 'q', label: 'atualiza' },
-  create: { chord: '8', action: 'modelPicker:decreaseEffort', hotkey: 'n', label: 'nova' },
-  focus: { chord: '9', action: 'modelPicker:increaseEffort', label: 'foco' },
-} as const satisfies Record<string, Key>
+// settings, the model picker), bound in ~/.claude/keybindings.json. Only the
+// chords that enter CODE and switch tabs are left; every other action lives
+// on a bare key once the pane holds the keyboard (CODE).
+export const CHORDS = {
+  changes: { chord: '5', action: 'settings:periodDay' },
+  detail: { chord: '6', action: 'settings:periodWeek' },
+  deps: { chord: '7', action: 'settings:sortByTokens' },
+  enter: { chord: '9', action: 'modelPicker:increaseEffort' },
+} as const
 
 // ── Skill extension ─────────────────────────────────────────────────────────
 
@@ -239,6 +210,19 @@ const run = async ($: Engine, argv: readonly string[], cwd: string, timeoutMs = 
   } catch (error) {
     return { exitCode: -1, stdout: '', stderr: String(error) }
   }
+}
+
+/**
+ * Why a command gave no answer: `missing` when the executable is not there
+ * (the process never started, or the shell's 127), `failed` otherwise; with the first
+ * line of what it said, cut to 200 characters.
+ */
+export const classifyFailure = (ran: Ran): { kind: 'missing' | 'failed'; detail: string } => {
+  const said = firstLine(ran.stderr || ran.stdout).slice(0, 200)
+  // -1: run() caught a refusal to start the process at all.
+  const isMissing = ran.exitCode === 127 || ran.exitCode === -1
+
+  return { kind: isMissing ? 'missing' : 'failed', detail: said || `saiu com ${ran.exitCode}` }
 }
 
 const parseJson = (text: string): unknown => {
@@ -647,23 +631,41 @@ export const openHelix = async (
 let typing = ''
 
 /** Reads openspec again, and writes only what changed. */
-const refresh = async ($: Engine): Promise<void> => {
-  if (isRefreshing) {
+/**
+ * Reads openspec again. A call while one runs asks for one more round and
+ * waits for it, so whoever asked sees fresh data when it settles.
+ */
+const refresh = ($: Engine): Promise<void> => {
+  if (refreshing !== undefined) {
     isRefreshAgain = true
 
-    return
+    return refreshing
   }
-  isRefreshing = true
+  refreshing = (async () => {
+    do {
+      isRefreshAgain = false
+      await refreshOnce($)
+    } while (isRefreshAgain)
+  })().finally(() => {
+    refreshing = undefined
+  })
 
+  return refreshing
+}
+
+const refreshOnce = async ($: Engine): Promise<void> => {
   try {
     const cwd = await $.session.cwd()
-    const listed = parseJson((await run($, ['openspec', 'list', '--json'], cwd)).stdout) as
+    const ranList = await run($, ['openspec', 'list', '--json'], cwd)
+    const listed = parseJson(ranList.stdout) as
       | { changes?: Listed[]; root?: { path?: string } | null }
       | undefined
     const fresh: Project = { ...EMPTY_PROJECT }
 
     if (listed === undefined) {
-      fresh.error = 'não consegui rodar `openspec list --json`'
+      const told = classifyFailure(ranList)
+      fresh.errorKind = told.kind
+      fresh.error = told.detail
     } else if (listed.root !== null && listed.root !== undefined) {
       fresh.isProject = true
       fresh.root = listed.root.path ?? cwd
@@ -733,12 +735,6 @@ const refresh = async ($: Engine): Promise<void> => {
     }
   } catch (error) {
     $.ui.log(`${PLUGIN}: ${String(error)}`, { to: 'debug' })
-  } finally {
-    isRefreshing = false
-  }
-  if (isRefreshAgain) {
-    isRefreshAgain = false
-    await refresh($)
   }
 }
 
@@ -783,6 +779,7 @@ const openPane = ($: Engine, isFocusAsked = false) =>
   })
 
 const focusField = async ($: Engine, key: string): Promise<void> => {
+  insertField = FIELDS.has(key) ? key : ''
   await openPane($, true)
 
   try {
@@ -790,6 +787,7 @@ const focusField = async ($: Engine, key: string): Promise<void> => {
   } catch {
     // A surface without a focus ring: the field is still a click away.
   }
+  await syncMode($)
 }
 
 /** Hands the prompt to the session as if the person typed it. */
@@ -812,7 +810,7 @@ const bar = (done: number, total: number): string => {
 }
 
 const artifactColor = (status: string): string =>
-  status === 'done' ? GREEN : status === 'ready' ? YELLOW : status === 'skipped' ? MUTED : RED
+  status === 'done' ? TONE.ok : status === 'ready' ? TONE.warn : status === 'skipped' ? TONE.dim : TONE.bad
 
 const artifactMark = (status: string): string =>
   status === 'done' ? ICON.check : status === 'ready' ? ICON.open : status === 'skipped' ? '–' : ICON.lock
@@ -836,6 +834,61 @@ const blockersOf = (change: Change, state: Project): string[] =>
     return told === 'pending' || told === 'missing'
   })
 
+// ── Mode (NORMAL / CODE / INSERT) ───────────────────────────────────────────
+// The fields whose ring means INSERT: keys go to the field, not the map.
+const FIELDS = new Set(['new-change', 'filter', 'edit-file'])
+// The field this pane last put the ring on; '' when the ring is on a button.
+// A plugin's own `$.ui.focus` raises no `ui.focus` hook, so it is kept here.
+let insertField = ''
+// How often the pane's focus is looked at: esc raises no event to hear.
+const MODE_POLL_MS = 1000
+// Whether the last drawing had the keyboard: leaving CODE is the change from true.
+let wasFocused = false
+let modeNow: ModeName = 'normal'
+let modePath: string | undefined
+
+/** Publishes the mode where project-glance reads it (ui-kit, decision 5). */
+const writeMode = async ($: Engine): Promise<void> => {
+  try {
+    modePath ??= `${modeDir(await $.env.get('XDG_RUNTIME_DIR'), await $.session.id())}/${PLUGIN}.mode`
+    await $.fs.write(modePath, modeText(modeNow, await $.clock.now()))
+  } catch {
+    // No session id or no folder: the chip in the band just doesn't show.
+  }
+}
+
+/**
+ * Reads whether the pane holds the keyboard ($.ui.panes) and records the
+ * mode. Leaving CODE drops a pending second press, the help and an open
+ * filter field; coming back to an open quick edit lands in its field.
+ */
+const syncMode = async ($: Engine): Promise<void> => {
+  const panes = await $.ui.panes().catch(() => [])
+  const isFocused = panes.some(pane => pane.id === PANE && pane.isFocused)
+  const chosen = await read($, view)
+
+  if (isFocused && !wasFocused && chosen.editing) {
+    insertField = 'edit-file'
+  }
+  if (!isFocused) {
+    insertField = ''
+  }
+  if (wasFocused && !isFocused && (chosen.armed !== '' || chosen.help || chosen.isFiltering)) {
+    await update($, view, now => ({ ...now, armed: '', help: false, isFiltering: false }))
+  }
+  wasFocused = isFocused
+  await setMode($, !isFocused ? 'normal' : insertField !== '' ? 'insert' : 'code')
+}
+
+const setMode = async ($: Engine, mode: ModeName): Promise<void> => {
+  if (mode === modeNow) {
+    return
+  }
+  modeNow = mode
+  await update($, modeAtom, () => mode)
+  await writeMode($)
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({
@@ -847,7 +900,19 @@ export const register: Register = on => {
     // from the pane and the status line.
     await followTheme($, true)
     $.clock.every(THEME_MS, () => void followTheme($))
-    await patch($, { busy: '', armed: '' })
+    await patch($, { busy: '', armed: '', help: false, isFiltering: false })
+    // A new session (or a reload) starts in NORMAL; out of it, the file is
+    // renewed so a pane that died stops counting after a minute.
+    insertField = ''
+    modeNow = 'normal'
+    await update($, modeAtom, () => 'normal' as ModeName)
+    await writeMode($)
+    $.clock.every(MODE_POLL_MS, () => void syncMode($))
+    $.clock.every(MODE_BEAT_MS, () => {
+      if (modeNow !== 'normal') {
+        void writeMode($)
+      }
+    })
     void (async () => {
       await refresh($)
 
@@ -861,6 +926,26 @@ export const register: Register = on => {
 
     return next(e)
   })
+
+  on('session.end', async ($, e, next) => {
+    // The API has no remove: NORMAL in the file reads as no chip.
+    modeNow = 'normal'
+    await writeMode($)
+
+    return next(e)
+  }).catch(($, e, next) => next(e))
+
+  // The person moving the ring (Tab, a click) into a field or out of it.
+  on('ui.focus', async ($, e, next) => {
+    const moved = await next(e)
+
+    if (e.component === 'Pane' && e.requestId === PANE) {
+      insertField = e.element !== undefined && FIELDS.has(e.element) ? e.element : ''
+      await syncMode($)
+    }
+
+    return moved
+  }).catch(($, e, next) => next(e))
 
   on('command.run', { command: 'spec' }, async $ => {
     const isOpen = (await $.ui.panes()).some(pane => pane.id === PANE)
@@ -918,34 +1003,45 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'StatusLine' }, async ($, e, next) => {
     const { Box, Text } = $.ui.resolve(e)
-    await seatPalette($)
     const state = await read($, project)
     const now = await read($, activity)
+    const mode = await read($, modeAtom)
     const beneath = await next(e)
+    const hasChanges = state.isProject && state.changes.length > 0
 
-    if (!state.isProject || state.changes.length === 0) {
+    if (!hasChanges && mode === 'normal') {
       return beneath
     }
     const running = state.changes.find(change => isRunning(change.name, now))
     const open = state.changes.reduce((sum, change) => sum + change.review.open, 0)
+    const modeChip = mode === 'normal' ? undefined : chip(modeLabel(PLUGIN, mode))
 
     return (
       <Box flexDirection="column">
         {beneath}
         <Box flexDirection="row" gap={1}>
-          <Text color={PINK} bold>
-            {ICON.logo} spec
-          </Text>
-          <Text color={CYAN}>
-            {state.changes.length} change{state.changes.length === 1 ? '' : 's'}
-          </Text>
+          {modeChip !== undefined && (
+            <Text key="status-mode" color={modeChip.color} backgroundColor={modeChip.backgroundColor} bold>
+              {modeChip.text}
+            </Text>
+          )}
+          {hasChanges && (
+            <Text color={TONE.brand} bold>
+              {ICON.logo} spec
+            </Text>
+          )}
+          {hasChanges && (
+            <Text color={TONE.dim}>
+              {state.changes.length} change{state.changes.length === 1 ? '' : 's'}
+            </Text>
+          )}
           {running !== undefined && (
-            <Text color={GREEN}>
+            <Text color={TONE.ok}>
               {ICON.dot} {running.name} {running.completedTasks}/{running.totalTasks}
             </Text>
           )}
           {open > 0 && (
-            <Text color={ORANGE}>
+            <Text color={TONE.note}>
               {ICON.review} {open} aberta{open === 1 ? '' : 's'}
             </Text>
           )}
@@ -956,7 +1052,6 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Text, Button, Input, Progress, Markdown } = $.ui.resolve(e)
-    await seatPalette($)
     const chosen = await read($, view)
     const shown = await read($, doc)
     const state = await read($, project)
@@ -964,8 +1059,19 @@ export const register: Register = on => {
     const version = await readVersion($)
     const width = Math.max(24, e.props.bodyColumns)
     const paneRows = e.props.placement === 'inline' ? 24 : e.props.scroll.bodyRows
-    // While a quick edit is open, letters belong to the field.
-    const hk = (key: string | undefined) => (chosen.editing ? undefined : key)
+
+    // ── Mode ──
+    // CODE while the pane holds the keyboard, INSERT while a field of it does.
+    // Drawing only reads: syncMode records it, from the clock and the pane's own moves.
+    const isFocused = e.props.isFocused === true
+    // Read so that a move into or out of a field (syncMode) draws again.
+    await read($, modeAtom)
+    const mode: ModeName = !isFocused ? 'normal' : insertField !== '' ? 'insert' : 'code'
+    // In a field, letters belong to it: no key of the map is armed.
+    // Keys are armed only in CODE: in NORMAL the prompt has the keyboard, and in
+    // a field (INSERT) letters belong to it. An armed Button gets the engine's
+    // `<key>: ` drawn before it, so its own text leaves the key out.
+    const hk = (key: string | undefined) => (mode === 'code' ? key : undefined)
 
     // Running first, then the most recently touched.
     const changes = [...state.changes].sort((a, b) =>
@@ -975,7 +1081,11 @@ export const register: Register = on => {
           : 1
         : b.lastModified.localeCompare(a.lastModified),
     )
-    const current = changes.find(change => change.name === chosen.selected) ?? changes[0]
+    const needle = chosen.filter.trim().toLowerCase()
+    const isFiltered = chosen.tab === 'changes' && needle !== ''
+    const visible = isFiltered ? changes.filter(change => change.name.toLowerCase().includes(needle)) : changes
+    // A filtered-out selection gives way to the first visible change.
+    const current = visible.find(change => change.name === chosen.selected) ?? visible[0]
 
     // Moving away from a quick edit would drop what was typed.
     const isEditLocked = (): boolean => {
@@ -987,24 +1097,22 @@ export const register: Register = on => {
       return true
     }
 
-    const select = async (by: 1 | -1) => {
-      if (changes.length === 0 || isEditLocked()) {
-        return
-      }
-      const at = changes.findIndex(change => change.name === current?.name)
-      const to = (at + by + changes.length) % changes.length
-      const selected = changes[to]?.name ?? ''
-      await patch($, { selected, armed: '', file: '' })
-      await $.ui.scroll({ to: { key: `change:${selected}` }, in: PANE }).catch(() => undefined)
+    const enter = async () => {
+      await openPane($, true)
+      await syncMode($)
     }
     const setTab = async (tab: Tab) => {
       if (isEditLocked()) {
         return
       }
-      if (chosen.tab === tab && !e.props.isFocused) {
-        await openPane($, true)
+      // The alt+ of the tab on show enters CODE; of a hidden tab, switches and keeps the mode.
+      if (chosen.tab === tab && !isFocused) {
+        await enter()
       }
-      await patch($, { tab, armed: '' })
+      await patch(
+        $,
+        chosen.tab === tab ? { armed: '' } : { tab, armed: '', cursor: '', filter: '', isFiltering: false, help: false },
+      )
     }
 
     const apply = async () => {
@@ -1015,7 +1123,7 @@ export const register: Register = on => {
 
       if (blockers.length > 0 && chosen.armed !== `apply:${current.name}`) {
         await patch($, { armed: `apply:${current.name}` })
-        $.ui.toast(`${ICON.lock} depende de ${blockers.join(', ')}: pressione de novo para executar mesmo assim`)
+        $.ui.toast(`${ICON.lock} depende de ${blockers.join(', ')}: x de novo executa mesmo assim`)
 
         return
       }
@@ -1072,6 +1180,8 @@ export const register: Register = on => {
             : `${ICON.warn} ${current.name}: ${problems.length} problema(s) — ${firstLine(problems[0]?.message ?? '')}`,
       )
     }
+    const isArmed = (what: 'apply' | 'archive') => current !== undefined && chosen.armed === `${what}:${current.name}`
+
     // ── Files tab ──
     const openFile = async (file: string) => {
       if (current === undefined || isEditLocked()) {
@@ -1082,7 +1192,7 @@ export const register: Register = on => {
 
         return
       }
-      await patch($, { tab: 'files', file, armed: '' })
+      await patch($, { tab: 'files', file, armed: '', cursor: '' })
     }
     const ARTIFACT_FILES: Record<string, string> = {
       intent: 'INTENT.md',
@@ -1100,8 +1210,26 @@ export const register: Register = on => {
       const files = filesOf(current, id)
       await openFile(files.length === 1 ? (files[0] ?? '') : '')
     }
+    const isOpen =
+      current !== undefined &&
+      chosen.file !== '' &&
+      current.files.includes(chosen.file) &&
+      shown.change === current.name &&
+      shown.file === chosen.file
+    const isLong = shown.text.length > MAX_DOC_CHARS
 
-    const stopEdit = () => patch($, { editing: false, editConflict: false, editBase: '', draft: '' })
+    // Back on a button of the pane: the keys are the map's again (CODE).
+    const backToCode = async (key: string) => {
+      insertField = ''
+      await $.ui.focus({ requestId: PANE, key }).catch(() => undefined)
+      await syncMode($)
+    }
+    const stopEdit = async () => {
+      await patch($, { editing: false, editConflict: false, editBase: '', draft: '' })
+      if (insertField === 'edit-file') {
+        await backToCode('file-back')
+      }
+    }
     const startEdit = async () => {
       if (current === undefined || !(await loadDoc($, current, chosen.file))) {
         return
@@ -1109,6 +1237,7 @@ export const register: Register = on => {
       const fresh = await read($, doc)
       typing = forField(fresh.text)
       await patch($, { editing: true, editBase: fresh.hash, editConflict: false, draft: typing })
+      await focusField($, 'edit-file')
     }
     const reload = async () => {
       if (current === undefined || !(await loadDoc($, current, chosen.file))) {
@@ -1194,87 +1323,229 @@ export const register: Register = on => {
       )
     }
 
+    const newChange = () => {
+      if (!isEditLocked()) {
+        void focusField($, 'new-change')
+      }
+    }
     const propose = async (typed: string) => {
       const text = typed.trim()
 
       if (text === '') {
         return
       }
+      await backToCode('new-focus')
       await ask($, `Use a skill openspec-propose para propor uma nova change: ${text}`, 'proposta enviada')
     }
 
-    const TABS: readonly (readonly [Tab, string, string, Key])[] = [
-      ['changes', ICON.changes, 'Changes', KEYS.changes],
-      ['detail', ICON.detail, 'Detalhe', KEYS.detail],
-      ['files', ICON.file, 'Arquivos', KEYS.files],
-      ['deps', ICON.deps, 'Deps', KEYS.deps],
+    // ── Filter (Changes) ──
+    const openFilter = async () => {
+      await patch($, { isFiltering: true })
+      await focusField($, 'filter')
+    }
+    const applyFilter = async (typed: string) => {
+      const filter = typed.trim()
+      const first = filter === '' ? undefined : changes.find(change => change.name.toLowerCase().includes(filter.toLowerCase()))
+      await patch($, { filter, isFiltering: false })
+      await backToCode(first === undefined ? 'refresh' : `change:${first.name}`)
+    }
+
+    // ── Cursor ──
+    // Each tab's actionable rows, in order: `j`/`k`/`g` walk them, `l` presses one.
+    type Row = { key: string; press: () => unknown }
+    const rows: Row[] = []
+    const showHelp = chosen.help && isFocused
+
+    if (state.isProject && !showHelp && current !== undefined) {
+      if (chosen.tab === 'changes') {
+        for (const change of visible) {
+          rows.push({
+            key: `change:${change.name}`,
+            press: async () => {
+              if (isEditLocked()) {
+                return
+              }
+              await patch($, {
+                selected: change.name,
+                tab: 'detail',
+                armed: '',
+                cursor: '',
+                filter: '',
+                isFiltering: false,
+                file: change.name === current.name ? chosen.file : '',
+              })
+            },
+          })
+        }
+      } else if (chosen.tab === 'detail') {
+        for (const id of ['intent', ...current.artifacts.map(artifact => artifact.id), 'review']) {
+          if (filesOf(current, id).length > 0) {
+            rows.push({ key: `artifact:${id}`, press: () => openArtifact(id) })
+          }
+        }
+      } else if (chosen.tab === 'files' && !isOpen) {
+        for (const file of current.files) {
+          rows.push({ key: `file:${file}`, press: () => openFile(file) })
+        }
+      }
+    }
+    const cursorKey =
+      chosen.tab === 'changes'
+        ? current === undefined
+          ? ''
+          : `change:${current.name}`
+        : rows.some(row => row.key === chosen.cursor)
+          ? chosen.cursor
+          : (rows[0]?.key ?? '')
+    const cursorAt = rows.findIndex(row => row.key === cursorKey)
+    const moveTo = async (at: number) => {
+      const row = rows[at]
+
+      if (row === undefined || isEditLocked()) {
+        return
+      }
+      await patch(
+        $,
+        chosen.tab === 'changes'
+          ? { selected: row.key.slice('change:'.length), armed: '', file: '' }
+          : { cursor: row.key, armed: '' },
+      )
+      await $.ui.scroll({ to: { key: row.key }, in: PANE }).catch(() => undefined)
+    }
+    const move = (by: 1 | -1) => moveTo((Math.max(0, cursorAt) + by + rows.length) % rows.length)
+    const topOrEnd = () => moveTo(cursorAt === 0 ? rows.length - 1 : 0)
+    const pressRow = () => rows[cursorAt]?.press()
+    // The cursor's mark: only while the keys are the pane's, beside the row it is on.
+    const mark = (key: string) =>
+      isFocused && key === cursorKey ? (
+        <Text color={TONE.brand} bold>
+          {'❯ '}
+        </Text>
+      ) : (
+        '  '
+      )
+
+    // ── Keymap ──
+    // One table: the legend draws the entries valid here (the tab's first),
+    // the help draws them all, and the legend's Buttons hold the hotkeys.
+    type KeyDef = {
+      id: string
+      hotkey: string
+      label: string
+      group: 'comum' | 'aba'
+      /** Belongs to the tab on show (help lists it). */
+      inTab: boolean
+      /** Acts now, on this tab and row (legend draws it, hotkey armed). */
+      when: boolean
+      press: () => unknown
+    }
+    const tab = chosen.tab
+    const hasCurrent = state.isProject && current !== undefined
+    const onChange = hasCurrent && (tab === 'changes' || tab === 'detail')
+    const isFileOpen = tab === 'files' && isOpen
+    const canEdit = isFileOpen && !isLong && !chosen.editing
+    const KEYMAP: KeyDef[] = [
+      { id: 'apply', hotkey: 'x', label: isArmed('apply') ? 'executar? x de novo' : 'executar', group: 'aba', inTab: tab === 'changes' || tab === 'detail', when: onChange, press: apply },
+      { id: 'review', hotkey: 'v', label: 'revisar', group: 'aba', inTab: tab === 'changes' || tab === 'detail', when: onChange, press: review },
+      { id: 'validate', hotkey: 'y', label: 'validar', group: 'aba', inTab: tab === 'changes' || tab === 'detail', when: onChange, press: validate },
+      { id: 'archive', hotkey: 'z', label: isArmed('archive') ? 'arquivar? z de novo' : 'arquivar', group: 'aba', inTab: tab === 'changes', when: hasCurrent && tab === 'changes', press: archive },
+      { id: 'reconcile', hotkey: 's', label: `reconciliar (${pending.length})`, group: 'aba', inTab: tab !== 'deps', when: hasCurrent && tab !== 'deps' && pending.length > 0, press: reconcile },
+      { id: 'filter', hotkey: 'f', label: 'filtro', group: 'aba', inTab: tab === 'changes', when: state.isProject && tab === 'changes' && state.changes.length > 0, press: openFilter },
+      { id: 'create', hotkey: 'n', label: 'nova change', group: 'aba', inTab: tab === 'changes' || tab === 'detail', when: state.isProject && (tab === 'changes' || tab === 'detail'), press: newChange },
+      { id: 'insert', hotkey: 'i', label: tab === 'files' ? 'editar aqui' : 'campo', group: 'aba', inTab: tab === 'changes' || tab === 'files', when: (state.isProject && tab === 'changes') || canEdit, press: tab === 'files' ? startEdit : newChange },
+      { id: 'helix', hotkey: 'e', label: 'helix', group: 'aba', inTab: tab === 'files', when: isFileOpen && !chosen.editing, press: helix },
+      { id: 'down', hotkey: 'j', label: 'desce', group: 'comum', inTab: true, when: rows.length > 0, press: () => move(1) },
+      { id: 'up', hotkey: 'k', label: 'sobe', group: 'comum', inTab: true, when: rows.length > 0, press: () => move(-1) },
+      { id: 'open', hotkey: 'l', label: 'abre', group: 'comum', inTab: true, when: rows.length > 0, press: pressRow },
+      { id: 'back', hotkey: 'h', label: 'volta', group: 'comum', inTab: tab === 'files', when: isFileOpen, press: () => openFile('') },
+      { id: 'ends', hotkey: 'g', label: 'topo/fim', group: 'comum', inTab: true, when: rows.length > 1, press: topOrEnd },
     ]
 
+    const TABS: readonly (readonly [Tab, string, { chord: string; action: string } | undefined])[] = [
+      ['changes', 'Changes', CHORDS.changes],
+      ['detail', 'Detalhe', CHORDS.detail],
+      ['files', 'Arquivos', undefined],
+      ['deps', 'Deps', CHORDS.deps],
+    ]
+
+    // ── Header: one rule, the mode chip and refresh ──
+    const modeChip = mode === 'normal' ? undefined : chip(mode.toUpperCase())
+    const head = rule(TITLE, version, width, 2 + (hk('r') === undefined ? 0 : 3) + (modeChip === undefined ? 0 : modeChip.text.length + 1))
+    const segText = (seg: Seg, key?: string) => (
+      <Text key={key} color={seg.color} backgroundColor={seg.backgroundColor} bold={seg.bold === true}>
+        {seg.text}
+      </Text>
+    )
+    // A tab's number is the engine's `1: ` once armed (CODE), its own text otherwise.
+    const tabSeg = (position: number, label: string, isActive: boolean): Seg => {
+      const seg = tabLabel(position, label, isActive)
+
+      return hk(String(position)) === undefined ? seg : { ...seg, text: seg.text.replace(`${position} `, '') }
+    }
     const header = (
       <Box flexDirection="column">
-        <Box flexDirection="row" justifyContent="space-between">
-          <Box key="brand" flexDirection="row">
-            <Text color={PINK} bold>
-              {ICON.logo} {TITLE}
-            </Text>
-            {version !== '' && <Text color={MUTED}> v{version}</Text>}
-          </Box>
-          <Button key="refresh" plain hotkey={hk(KEYS.refresh.hotkey)} action={KEYS.refresh.action} onPress={() => refresh($)}>
-            <Text color={CYAN}>{ICON.refresh}</Text>
+        <Box key="header" flexDirection="row" height={1} overflow="hidden">
+          <Button key="brand" plain action={CHORDS.enter.action} onPress={enter}>
+            <Text wrap="truncate-end">{head.slice(0, -1).map(seg => segText(seg))}</Text>
           </Button>
+          {/* The rule gives way first: the chip and refresh stay at the right edge. */}
+          <Box flexGrow={1} flexShrink={1} overflow="hidden">
+            <Text wrap="clip">{segText(head[head.length - 1] ?? { text: '' })}</Text>
+          </Box>
+          <Box flexShrink={0} flexDirection="row">
+            {modeChip !== undefined && <Text> </Text>}
+            {modeChip !== undefined && segText(modeChip, 'mode-chip')}
+            <Text> </Text>
+            <Button key="refresh" plain hotkey={hk('r')} onPress={() => refresh($)}>
+              <Text color={TONE.brand}>{ICON.refresh}</Text>
+            </Button>
+          </Box>
         </Box>
-        <Text color={PURPLE} wrap="truncate-end">
-          {ICON.folder} {basename(state.root)}
-          {state.isProject ? `  ${ICON.changes} ${state.changes.length} ativas · ${state.archived.length} arquivadas` : ''}
-        </Text>
-        <Box flexDirection="row" flexWrap="wrap" columnGap={1}>
-          {TABS.map(([tab, icon, label, key]) => (
-            <Button key={`tab-${tab}`} plain hotkey={hk(key.hotkey)} action={key.action} onPress={() => setTab(tab)}>
-              {chosen.tab === tab ? (
-                <Text color={INK} backgroundColor={CYAN} bold>
-                  {` ${icon} ${label} `}
-                </Text>
-              ) : (
-                <Text color={MUTED}>
-                  {icon} {label}
-                </Text>
-              )}
+        <Box key="tabs" flexDirection="row" columnGap={2} height={1} overflow="hidden">
+          {TABS.map(([one, label, chord], index) => (
+            <Button key={`tab-${one}`} plain hotkey={hk(String(index + 1))} action={chord?.action} onPress={() => setTab(one)}>
+              {segText(tabSeg(index + 1, label, tab === one))}
             </Button>
           ))}
         </Box>
-        <Text color={PINK} wrap="clip">
-          {'━'.repeat(width)}
-        </Text>
         {chosen.busy !== '' && (
-          <Text color={YELLOW}>
+          <Text color={TONE.warn}>
             {ICON.spin} {chosen.busy}
           </Text>
         )}
       </Box>
     )
 
-    const empty = (words: string) => (
-      <Text color={MUTED} italic>
-        {words}
-      </Text>
+    const empty = (words: string, key?: string, label?: string) => (
+      <Box flexDirection="column">
+        <Text color={TONE.dim} italic>
+          {words}
+        </Text>
+        {key !== undefined && (
+          <Text>
+            <Text color={TONE.brand}>{key}</Text>
+            <Text color={TONE.dim}> {label}</Text>
+          </Text>
+        )}
+      </Box>
     )
 
     const reviewChip = (change: Change) =>
       !change.review.exists ? (
-        <Text color={MUTED}> {ICON.review}–</Text>
+        <Text color={TONE.dim}> {ICON.review}–</Text>
       ) : change.review.open > 0 ? (
-        <Text color={ORANGE} bold>
+        <Text color={TONE.note} bold>
           {' '}
           {ICON.review}
           {change.review.open}
         </Text>
       ) : (
-        <Text color={GREEN}> {ICON.review}{ICON.check}</Text>
+        <Text color={TONE.ok}> {ICON.review}{ICON.check}</Text>
       )
 
     const chips = (change: Change) => (
       <Text>
-        <Text color={change.hasIntent ? GREEN : RED}>I</Text>
+        <Text color={change.hasIntent ? TONE.ok : TONE.bad}>I</Text>
         {change.artifacts.map(artifact => (
           <Text color={artifactColor(artifact.status)}>{(artifact.id[0] ?? '?').toUpperCase()}</Text>
         ))}
@@ -1284,7 +1555,7 @@ export const register: Register = on => {
     const reconcileButton =
       pending.length > 0 ? (
         <Button key="act-reconcile" plain onPress={reconcile}>
-          <Text color={ORANGE} bold>
+          <Text color={TONE.note} bold>
             {ICON.sync} reconciliar ({pending.length})
           </Text>
         </Button>
@@ -1293,83 +1564,123 @@ export const register: Register = on => {
     const actions = (
       <Box flexDirection="row" columnGap={2} flexWrap="wrap" marginTop={1}>
         <Button key="act-apply" plain onPress={apply}>
-          <Text color={INK} backgroundColor={GREEN} bold>
-            {` ${ICON.play} executar `}
+          <Text color={TONE.onBrand} backgroundColor={isArmed('apply') ? TONE.warn : TONE.ok} bold>
+            {` ${ICON.play} ${isArmed('apply') ? 'executar? x de novo' : 'executar'} `}
           </Text>
         </Button>
         <Button key="act-review" plain onPress={review}>
-          <Text color={PINK} bold>
+          <Text color={TONE.note} bold>
             {ICON.review} revisar
           </Text>
         </Button>
         <Button key="act-validate" plain onPress={validate}>
-          <Text color={CYAN}>{ICON.valid} validar</Text>
+          <Text color={TONE.fg}>{ICON.valid} validar</Text>
         </Button>
         <Button key="act-archive" plain onPress={archive}>
-          <Text color={chosen.armed === `archive:${current?.name ?? ''}` ? ORANGE : PURPLE} bold={chosen.armed === `archive:${current?.name ?? ''}`}>
-            {ICON.archive} {chosen.armed === `archive:${current?.name ?? ''}` ? 'arquivar? confirmar' : 'arquivar'}
+          <Text color={isArmed('archive') ? TONE.warn : TONE.dim} bold={isArmed('archive')}>
+            {ICON.archive} {isArmed('archive') ? 'arquivar? z de novo' : 'arquivar'}
           </Text>
         </Button>
       </Box>
     )
 
+    // What failed, the likely cause, and what to do about it.
     const notProject = (
-      <Box flexDirection="column">
-        {empty(state.error !== '' ? state.error : 'Esta pasta não usa OpenSpec (sem openspec/).')}
-        <Text color={MUTED}>Rode `openspec init` para começar.</Text>
+      <Box key="not-project" flexDirection="column">
+        {state.errorKind === 'missing' ? (
+          <Box flexDirection="column">
+            <Text color={TONE.bad} bold>
+              {ICON.warn} CLI `openspec` não encontrado
+            </Text>
+            <Text color={TONE.dim} wrap="wrap">
+              instale com `npm i -g @fission-ai/openspec` ou confira o PATH
+            </Text>
+          </Box>
+        ) : state.errorKind === 'failed' ? (
+          <Box flexDirection="column">
+            <Text color={TONE.bad} bold>
+              {ICON.warn} `openspec list` falhou
+            </Text>
+            <Text color={TONE.fg} wrap="wrap">
+              {state.error}
+            </Text>
+            <Text color={TONE.dim} wrap="wrap">
+              confira a instalação do CLI e tecle r para tentar de novo
+            </Text>
+          </Box>
+        ) : (
+          <Box flexDirection="column">
+            <Text color={TONE.fg}>esta pasta não usa OpenSpec</Text>
+            <Text color={TONE.dim} wrap="wrap">
+              rode `openspec init` para começar
+            </Text>
+          </Box>
+        )}
       </Box>
     )
 
+    const filterLine =
+      tab !== 'changes' ? undefined : chosen.isFiltering ? (
+        <Input
+          key="filter"
+          value={chosen.filter}
+          placeholder="filtrar changes pelo nome"
+          submitLabel="filtrar"
+          onInput={value => {
+            void patch($, { filter: value })
+          }}
+          onSubmit={value => {
+            void applyFilter(value)
+          }}
+        />
+      ) : needle !== '' ? (
+        <Box key="filter-line" flexDirection="row">
+          <Text color={TONE.dim}>filtro: </Text>
+          <Text color={TONE.brand}>{chosen.filter} </Text>
+          <Button key="filter-clear" plain onPress={() => patch($, { filter: '' })}>
+            <Text color={TONE.dim}>×</Text>
+          </Button>
+        </Box>
+      ) : undefined
+
     const changesTab = () => (
       <Box flexDirection="column">
-        {changes.length === 0 && empty('Nenhuma change ativa.')}
-        {changes.map(change => {
-          const isCurrent = change.name === current?.name
+        {filterLine}
+        {changes.length === 0 && empty('Nenhuma change ativa.', 'n', 'nova change')}
+        {changes.length > 0 && visible.length === 0 && empty(`nada com «${chosen.filter.trim()}»`)}
+        {visible.map(change => {
           const running = isRunning(change.name, now)
           const blockers = blockersOf(change, state)
+          const row = rows.find(one => one.key === `change:${change.name}`)
 
           return (
             <Box key={`row:${change.name}`} flexDirection="column" marginBottom={1}>
-              <Button
-                key={`change:${change.name}`}
-                plain
-                onPress={async () => {
-                  if (isEditLocked()) {
-                    return
-                  }
-                  await patch($, {
-                    selected: change.name,
-                    tab: 'detail',
-                    armed: '',
-                    file: change.name === current?.name ? chosen.file : '',
-                  })
-                }}
-              >
-                {isCurrent ? (
-                  <Text color={PINK} bold>
+              <Button key={`change:${change.name}`} plain onPress={() => row?.press()}>
+                {change.name === current?.name ? (
+                  <Text color={TONE.brand} bold>
                     {'❯ '}
                   </Text>
                 ) : (
                   '  '
                 )}
-                <Text color={running ? GREEN : CYAN} bold>
+                <Text color={running ? TONE.ok : TONE.fg} bold>
                   {change.name}
                 </Text>
-                {running ? <Text color={GREEN}> {ICON.dot}</Text> : ''}
-                {blockers.length > 0 ? <Text color={RED}> {ICON.lock}</Text> : ''}
+                {running ? <Text color={TONE.ok}> {ICON.dot}</Text> : ''}
+                {blockers.length > 0 ? <Text color={TONE.bad}> {ICON.lock}</Text> : ''}
               </Button>
               <Box flexDirection="row" columnGap={1} marginLeft={2}>
-                <Text color={change.totalTasks > 0 && change.completedTasks === change.totalTasks ? GREEN : YELLOW}>
+                <Text color={change.totalTasks > 0 && change.completedTasks === change.totalTasks ? TONE.ok : TONE.warn}>
                   {bar(change.completedTasks, change.totalTasks)}
                 </Text>
-                <Text color={MUTED}>
+                <Text color={TONE.dim}>
                   {change.completedTasks}/{change.totalTasks}
                 </Text>
                 {chips(change)}
                 {reviewChip(change)}
               </Box>
               {running && (
-                <Text color={GREEN} wrap="truncate-end">
+                <Text color={TONE.ok} wrap="truncate-end">
                   {'  '}
                   {ICON.bolt} {now.what}
                 </Text>
@@ -1378,21 +1689,11 @@ export const register: Register = on => {
           )
         })}
         {current !== undefined && actions}
-        <Text color={PINK} wrap="clip">
+        <Text color={TONE.dim} wrap="clip">
           {'─'.repeat(width)}
         </Text>
-        <Button
-          key="new-focus"
-          plain
-          hotkey={hk(KEYS.create.hotkey)}
-          action={KEYS.create.action}
-          onPress={() => {
-            if (!isEditLocked()) {
-              void focusField($, 'new-change')
-            }
-          }}
-        >
-          <Text color={PINK}>{ICON.plus} nova change (INTENT.md + proposta)</Text>
+        <Button key="new-focus" plain onPress={newChange}>
+          <Text color={TONE.brand}>{ICON.plus} nova change (INTENT.md + proposta)</Text>
         </Button>
         <Input
           key="new-change"
@@ -1410,32 +1711,31 @@ export const register: Register = on => {
     const artifactRow = (id: string, row: ReturnType<typeof Text>) =>
       current !== undefined && filesOf(current, id).length > 0 ? (
         <Button key={`artifact:${id}`} plain onPress={() => openArtifact(id)}>
+          {mark(`artifact:${id}`)}
           {row}
         </Button>
       ) : (
-        row
+        <Box flexDirection="row">
+          {'  '}
+          {row}
+        </Box>
       )
 
     const filesTab = () => {
       if (current === undefined) {
-        return empty('Nenhuma change ativa.')
+        return empty('Nenhuma change ativa.', 'n', 'nova change')
       }
-      const isOpen =
-        chosen.file !== '' &&
-        current.files.includes(chosen.file) &&
-        shown.change === current.name &&
-        shown.file === chosen.file
-
       if (!isOpen) {
         return (
           <Box flexDirection="column">
-            <Text color={CYAN} bold wrap="truncate-end">
+            <Text color={TONE.brand} bold wrap="truncate-end">
               {ICON.changes} {current.name}
             </Text>
             {current.files.length === 0 && empty('Nenhum arquivo de planejamento.')}
             {current.files.map(file => (
               <Button key={`file:${file}`} plain onPress={() => openFile(file)}>
-                <Text color={file === 'INTENT.md' ? PURPLE : CYAN} wrap="truncate-end">
+                {mark(`file:${file}`)}
+                <Text color={file === 'INTENT.md' ? TONE.note : TONE.fg} wrap="truncate-end">
                   {ICON.file} {fileLabel(file)}
                 </Text>
               </Button>
@@ -1444,7 +1744,6 @@ export const register: Register = on => {
           </Box>
         )
       }
-      const isLong = shown.text.length > MAX_DOC_CHARS
       // Markdown takes tab and newline as its only control characters.
       const body = forField(isLong ? shown.text.slice(0, MAX_DOC_CHARS) : shown.text).replace(
         /[\u0000-\u0008\u000b-\u001f\u007f]/g,
@@ -1453,13 +1752,13 @@ export const register: Register = on => {
       const editor = (
         <Box flexDirection="column">
           {shown.hash !== chosen.editBase && (
-            <Text key="edit-stale" color={ORANGE} wrap="wrap">
+            <Text key="edit-stale" color={TONE.warn} wrap="wrap">
               {ICON.warn} o arquivo mudou no disco desde que a edição começou
             </Text>
           )}
           <Input
             key="edit-file"
-            rows={Math.max(6, paneRows - 14)}
+            rows={Math.max(6, paneRows - 12)}
             value={chosen.draft}
             autoFocus
             submitLabel="gravar"
@@ -1473,18 +1772,18 @@ export const register: Register = on => {
           <Box flexDirection="row" columnGap={2} flexWrap="wrap">
             {chosen.editConflict && (
               <Button key="edit-overwrite" plain onPress={() => save(typing, true)}>
-                <Text color={RED} bold>
+                <Text color={TONE.bad} bold>
                   sobrescrever
                 </Text>
               </Button>
             )}
             {chosen.editConflict && (
               <Button key="edit-reload" plain onPress={reload}>
-                <Text color={CYAN}>recarregar</Text>
+                <Text color={TONE.fg}>recarregar</Text>
               </Button>
             )}
             <Button key="edit-cancel" plain onPress={stopEdit}>
-              <Text color={MUTED}>cancelar</Text>
+              <Text color={TONE.dim}>cancelar</Text>
             </Button>
           </Box>
         </Box>
@@ -1494,9 +1793,9 @@ export const register: Register = on => {
         <Box flexDirection="column">
           <Box flexDirection="row" columnGap={2}>
             <Button key="file-back" plain onPress={() => openFile('')}>
-              <Text color={MUTED}>{ICON.back} voltar</Text>
+              <Text color={TONE.dim}>{ICON.back} voltar</Text>
             </Button>
-            <Text key="file-name" color={CYAN} bold wrap="truncate-end">
+            <Text key="file-name" color={TONE.brand} bold wrap="truncate-end">
               {ICON.file} {fileLabel(chosen.file)}
             </Text>
           </Box>
@@ -1506,19 +1805,19 @@ export const register: Register = on => {
             <Box flexDirection="column">
               <Box flexDirection="row" columnGap={2} flexWrap="wrap">
                 <Button key="act-helix" plain onPress={helix}>
-                  <Text color={PINK} bold>
+                  <Text color={TONE.brand} bold>
                     {ICON.edit} helix
                   </Text>
                 </Button>
                 {!isLong && (
                   <Button key="act-edit" plain onPress={startEdit}>
-                    <Text color={CYAN}>{ICON.edit} editar aqui</Text>
+                    <Text color={TONE.fg}>{ICON.edit} editar aqui</Text>
                   </Button>
                 )}
                 {reconcileButton}
               </Box>
               {isLong && (
-                <Text key="file-long" color={ORANGE} wrap="wrap">
+                <Text key="file-long" color={TONE.warn} wrap="wrap">
                   {ICON.warn} arquivo grande: só os primeiros {MAX_DOC_CHARS} caracteres; abra no helix para ver e
                   editar tudo
                 </Text>
@@ -1532,14 +1831,22 @@ export const register: Register = on => {
       )
     }
 
+    const section = (title: string) => (
+      <Box marginTop={1}>
+        <Text color={TONE.dim} bold>
+          {title}
+        </Text>
+      </Box>
+    )
+
     const detailTab = () => {
       if (current === undefined) {
-        return empty('Nenhuma change ativa.')
+        return empty('Nenhuma change ativa.', 'n', 'nova change')
       }
       const blockers = blockersOf(current, state)
       const done = current.totalTasks > 0 && current.completedTasks === current.totalTasks
       // The tasks, a finished section folded into its heading.
-      const rows: { key: string; text: string; color: string; bold?: boolean }[] = []
+      const taskRows: { key: string; text: string; color: string; bold?: boolean }[] = []
       const sections: { heading: Task | undefined; items: Task[] }[] = []
 
       for (const task of current.tasks) {
@@ -1550,24 +1857,24 @@ export const register: Register = on => {
           sections[sections.length - 1]?.items.push(task)
         }
       }
-      for (const [index, section] of sections.entries()) {
-        const finished = section.items.filter(item => item.isDone).length
-        const isFinished = section.items.length > 0 && finished === section.items.length
+      for (const [index, part] of sections.entries()) {
+        const finished = part.items.filter(item => item.isDone).length
+        const isFinished = part.items.length > 0 && finished === part.items.length
 
-        if (section.heading !== undefined) {
-          rows.push({
+        if (part.heading !== undefined) {
+          taskRows.push({
             key: `h${index}`,
-            text: `${isFinished ? ICON.check : ICON.dot} ${section.heading.text}  ${finished}/${section.items.length}`,
-            color: isFinished ? GREEN : CYAN,
+            text: `${isFinished ? ICON.check : ICON.dot} ${part.heading.text}  ${finished}/${part.items.length}`,
+            color: isFinished ? TONE.ok : TONE.fg,
             bold: !isFinished,
           })
         }
         if (!isFinished) {
-          for (const [at, item] of section.items.entries()) {
-            rows.push({
+          for (const [at, item] of part.items.entries()) {
+            taskRows.push({
               key: `t${index}.${at}`,
               text: `  ${item.isDone ? ICON.check : ICON.open} ${item.text}`,
-              color: item.isDone ? MUTED : 'text',
+              color: item.isDone ? TONE.dim : TONE.fg,
             })
           }
         }
@@ -1575,22 +1882,22 @@ export const register: Register = on => {
 
       return (
         <Box flexDirection="column">
-          <Text color={isRunning(current.name, now) ? GREEN : CYAN} bold wrap="truncate-end">
+          <Text color={isRunning(current.name, now) ? TONE.ok : TONE.brand} bold wrap="truncate-end">
             {ICON.changes} {current.name}
           </Text>
-          <Text color={MUTED} wrap="truncate-end">
+          <Text color={TONE.dim} wrap="truncate-end">
             {current.schema} · {current.status}
             {isRunning(current.name, now) ? ` · ${ICON.dot} ${now.what}` : ''}
           </Text>
           {current.hasIntent ? (
-            <Text key="intent-line" color={PURPLE} wrap="wrap">
+            <Text key="intent-line" color={TONE.fg} wrap="wrap">
               {ICON.intent} {current.intent || 'INTENT.md sem objetivo'}
             </Text>
           ) : (
-            <Text color={RED}>{ICON.intent} sem INTENT.md (rode /spec:intent)</Text>
+            <Text color={TONE.bad}>{ICON.intent} sem INTENT.md (rode /spec:intent)</Text>
           )}
           {current.dependsOn.length > 0 && (
-            <Text color={blockers.length > 0 ? RED : GREEN} wrap="wrap">
+            <Text color={blockers.length > 0 ? TONE.bad : TONE.link} wrap="wrap">
               {blockers.length > 0 ? ICON.lock : ICON.link} depende de {current.dependsOn.join(', ')}
             </Text>
           )}
@@ -1603,14 +1910,10 @@ export const register: Register = on => {
             />
           </Box>
 
-          <Box marginTop={1}>
-            <Text color={PINK} bold>
-              Artefatos
-            </Text>
-          </Box>
+          {section('Artefatos')}
           {artifactRow(
             'intent',
-            <Text color={current.hasIntent ? GREEN : RED}>
+            <Text color={current.hasIntent ? TONE.ok : TONE.bad}>
               {current.hasIntent ? ICON.check : ICON.cross} intent
             </Text>,
           )}
@@ -1619,13 +1922,13 @@ export const register: Register = on => {
               artifact.id,
               <Text key={`artifact-line:${artifact.id}`} color={artifactColor(artifact.status)} wrap="truncate-end">
                 {artifactMark(artifact.status)} {artifact.id}
-                {artifact.requires.length > 0 ? <Text color={MUTED}> ⇐ {artifact.requires.join(', ')}</Text> : ''}
+                {artifact.requires.length > 0 ? <Text color={TONE.dim}> ⇐ {artifact.requires.join(', ')}</Text> : ''}
               </Text>,
             ),
           )}
           {artifactRow(
             'review',
-            <Text color={!current.review.exists ? MUTED : current.review.open > 0 ? ORANGE : GREEN}>
+            <Text color={!current.review.exists ? TONE.dim : current.review.open > 0 ? TONE.note : TONE.ok}>
               {current.review.exists ? (current.review.open > 0 ? ICON.review : ICON.check) : ICON.open} review
               {current.review.exists
                 ? ` ${current.review.answered} respondida(s), ${current.review.open} aberta(s)`
@@ -1633,26 +1936,24 @@ export const register: Register = on => {
             </Text>,
           )}
           {current.review.openQuestions.map((question, index) => (
-            <Text key={`q${index}`} color={ORANGE} wrap="wrap">
-              {'  '}? {question}
+            <Text key={`q${index}`} color={TONE.note} wrap="wrap">
+              {'    '}? {question}
             </Text>
           ))}
 
           {actions}
           {reconcileButton}
 
-          <Box marginTop={1}>
-            <Text color={PINK} bold>
-              Tarefas {done ? ICON.check : ''}
-            </Text>
-          </Box>
-          {rows.length === 0 && empty('tasks.md ainda não existe.')}
-          {rows.slice(0, MAX_TASK_ROWS).map(row => (
+          {section(`Tarefas ${done ? ICON.check : ''}`)}
+          {taskRows.length === 0 && empty('tasks.md ainda não existe.')}
+          {taskRows.slice(0, MAX_TASK_ROWS).map(row => (
             <Text key={row.key} color={row.color} bold={row.bold === true} wrap="truncate-end">
               {row.text}
             </Text>
           ))}
-          {rows.length > MAX_TASK_ROWS && <Text color={MUTED}>… mais {rows.length - MAX_TASK_ROWS} linha(s)</Text>}
+          {taskRows.length > MAX_TASK_ROWS && (
+            <Text color={TONE.dim}>… mais {taskRows.length - MAX_TASK_ROWS} linha(s)</Text>
+          )}
         </Box>
       )
     }
@@ -1669,28 +1970,28 @@ export const register: Register = on => {
       }
       const shared = [...byCapability].filter(([, names]) => names.length > 1)
       const DEP_LOOK: Record<DepState, readonly [string, string, string]> = {
-        archived: [ICON.check, GREEN, 'arquivada'],
-        done: [ICON.check, CYAN, 'tarefas prontas'],
-        pending: [ICON.lock, YELLOW, 'em andamento'],
-        missing: [ICON.cross, RED, 'não encontrada'],
+        archived: [ICON.check, TONE.ok, 'arquivada'],
+        done: [ICON.check, TONE.link, 'tarefas prontas'],
+        pending: [ICON.lock, TONE.warn, 'em andamento'],
+        missing: [ICON.cross, TONE.bad, 'não encontrada'],
       }
 
       return (
         <Box flexDirection="column">
-          <Text color={PINK} bold>
+          <Text color={TONE.dim} bold>
             {ICON.link} Entre changes
           </Text>
-          {changes.length === 0 && empty('Nenhuma change ativa.')}
+          {changes.length === 0 && empty('Nenhuma change ativa.', 'n', 'nova change (aba 1)')}
           {changes.map(change => {
             const blocked = blocks(change.name)
 
             return (
               <Box key={`dep:${change.name}`} flexDirection="column">
-                <Text color={blockersOf(change, state).length > 0 ? RED : CYAN} bold wrap="truncate-end">
+                <Text color={blockersOf(change, state).length > 0 ? TONE.bad : TONE.fg} bold wrap="truncate-end">
                   {blockersOf(change, state).length > 0 ? ICON.lock : ICON.dot} {change.name}
                 </Text>
                 {change.dependsOn.length === 0 && blocked.length === 0 && (
-                  <Text color={MUTED}>{'   '}sem dependências</Text>
+                  <Text color={TONE.dim}>{'   '}sem dependências</Text>
                 )}
                 {change.dependsOn.map(dep => {
                   const [icon, color, words] = DEP_LOOK[depState(dep, state)]
@@ -1698,12 +1999,12 @@ export const register: Register = on => {
                   return (
                     <Text key={`${change.name}<${dep}`} color={color} wrap="truncate-end">
                       {'   ⇐ '}
-                      {icon} {dep} <Text color={MUTED}>({words})</Text>
+                      {icon} {dep} <Text color={TONE.dim}>({words})</Text>
                     </Text>
                   )
                 })}
                 {blocked.length > 0 && (
-                  <Text color={PURPLE} wrap="truncate-end">
+                  <Text color={TONE.link} wrap="truncate-end">
                     {'   ⇒ '}bloqueia {blocked.join(', ')}
                   </Text>
                 )}
@@ -1711,43 +2012,35 @@ export const register: Register = on => {
             )
           })}
 
-          <Box marginTop={1}>
-            <Text color={PINK} bold>
-              {ICON.play} Ordem sugerida
-            </Text>
-          </Box>
+          {section(`${ICON.play} Ordem sugerida`)}
           {order.map((name, index) => (
-            <Text key={`order:${name}`} color={CYAN} wrap="truncate-end">
+            <Text key={`order:${name}`} color={TONE.fg} wrap="truncate-end">
               {String(index + 1).padStart(2)}. {name}
             </Text>
           ))}
           {cycle.length > 0 && (
-            <Text color={RED} wrap="wrap">
+            <Text color={TONE.bad} wrap="wrap">
               {ICON.warn} ciclo em depends_on: {cycle.join(' ⇄ ')}
             </Text>
           )}
 
-          <Box marginTop={1}>
-            <Text color={PINK} bold>
-              {ICON.warn} Capabilities em comum
-            </Text>
-          </Box>
+          {section(`${ICON.warn} Capabilities em comum`)}
           {shared.length === 0 && empty('Nenhuma capability tocada por duas changes.')}
           {shared.map(([capability, names]) => (
-            <Text key={`cap:${capability}`} color={ORANGE} wrap="wrap">
-              {capability}: <Text color="text">{names.join(', ')}</Text>
+            <Text key={`cap:${capability}`} color={TONE.note} wrap="wrap">
+              {capability}: <Text color={TONE.fg}>{names.join(', ')}</Text>
             </Text>
           ))}
 
           {current !== undefined && current.artifacts.length > 0 && (
             <Box flexDirection="column" marginTop={1}>
-              <Text color={PINK} bold>
+              <Text color={TONE.dim} bold>
                 {ICON.deps} Artefatos de {current.name}
               </Text>
               {current.artifacts.map(artifact => (
                 <Text key={`dag:${artifact.id}`} color={artifactColor(artifact.status)} wrap="truncate-end">
                   {artifactMark(artifact.status)} {artifact.id}
-                  <Text color={MUTED}>
+                  <Text color={TONE.dim}>
                     {artifact.requires.length > 0 ? ` ⇐ ${artifact.requires.join(' + ')}` : ' (raiz)'}
                   </Text>
                 </Text>
@@ -1758,62 +2051,130 @@ export const register: Register = on => {
       )
     }
 
-    // The legend of the alt chords: each key is a Button holding the action,
-    // so the chord presses it from the prompt, and its hotkey once focused.
-    const legendKey = (name: string, key: Key, press: () => unknown, label = key.label) => (
-      <Button key={`key-${name}`} plain hotkey={hk(key.hotkey)} action={key.action} onPress={press}>
-        <Text color={CYAN}>alt+{key.chord}</Text>
-        <Text color={MUTED}> {label}</Text>
-      </Button>
+    // ── Help (0): every key of the mod, grouped, in place of the body ──
+    const helpLine = (key: string, words: string, id: string) => (
+      <Text key={id} wrap="truncate-end">
+        <Text color={TONE.brand}>{key.padEnd(8)}</Text>
+        <Text color={TONE.fg}>{words}</Text>
+      </Text>
     )
-    const legendRows = [
-      [
-        legendKey('up', KEYS.up, () => select(-1)),
-        legendKey('down', KEYS.down, () => select(1)),
-        <Text key="key-tabs" color={MUTED}>
-          <Text color={CYAN}>alt+5-7</Text> abas
-        </Text>,
-      ],
-      [
-        legendKey('apply', KEYS.apply, apply),
-        legendKey('review', KEYS.review, review),
-        legendKey('archive', KEYS.archive, archive),
-      ],
-      [
-        legendKey('create', KEYS.create, () => {
-          if (!isEditLocked()) {
-            void focusField($, 'new-change')
-          }
-        }),
-        <Text key="key-refresh" color={MUTED}>
-          <Text color={CYAN}>alt+{KEYS.refresh.chord}</Text> atualiza
-        </Text>,
-        legendKey('focus', KEYS.focus, () => void openPane($, true)),
-      ],
-    ]
-    const footerRows = legendRows.length + 1
+    const help = (
+      <Box key="help" flexDirection="column">
+        <Text key="help-common" color={TONE.dim} bold>
+          Comum
+        </Text>
+        {helpLine('j / k', 'desce / sobe o cursor', 'h-jk')}
+        {helpLine('l', 'aciona a linha do cursor', 'h-l')}
+        {helpLine('h', 'volta um nível (sai do arquivo aberto)', 'h-h')}
+        {helpLine('g', 'alterna entre a primeira e a última linha', 'h-g')}
+        {helpLine('1-4', 'Changes · Detalhe · Arquivos · Deps', 'h-tabs')}
+        {helpLine('r', 'atualiza', 'h-r')}
+        {helpLine('0', 'abre e fecha esta ajuda', 'h-0')}
+        {helpLine('esc', 'volta ao prompt (NORMAL)', 'h-esc')}
+        <Box marginTop={1}>
+          <Text key="help-tab" color={TONE.dim} bold>
+            Esta aba
+          </Text>
+        </Box>
+        {KEYMAP.filter(one => one.group === 'aba' && one.inTab).length === 0 && empty('nenhuma tecla própria')}
+        {KEYMAP.filter(one => one.group === 'aba' && one.inTab).map(one =>
+          helpLine(one.hotkey, one.id === 'reconcile' ? 'reconciliar (com edição pendente)' : one.label, `h-${one.id}`),
+        )}
+        <Box marginTop={1}>
+          <Text key="help-entry" color={TONE.dim} bold>
+            Pelo prompt
+          </Text>
+        </Box>
+        {helpLine(`alt+${CHORDS.enter.chord}`, 'entra no CODE', 'h-enter')}
+        {helpLine(
+          `alt+${CHORDS.changes.chord}-${CHORDS.deps.chord}`,
+          'Changes · Detalhe · Deps (a aba à mostra entra no CODE)',
+          'h-chords',
+        )}
+      </Box>
+    )
+
+    // ── Footer: a rule and one row of keys, cut at the end ──
+    const keyText = (key: string, words: string) =>
+      hk(key) === undefined ? (
+        <Text wrap="truncate-end">
+          <Text color={TONE.brand}>{key}</Text>
+          <Text color={TONE.dim}> {words}</Text>
+        </Text>
+      ) : (
+        <Text color={TONE.dim} wrap="truncate-end">
+          {words}
+        </Text>
+      )
+    const legendEntries = showHelp
+      ? []
+      : [...KEYMAP.filter(one => one.group === 'aba'), ...KEYMAP.filter(one => one.group === 'comum')].filter(
+          one => one.when,
+        )
+    const footerRows = 2
+    // The keys the pane itself arms in CODE: header (r, 1–4), legend, help (0).
+    const armedKeys = new Set(['r', '0', '1', '2', '3', '4', ...legendEntries.map(one => one.hotkey)])
     const legend = (
       <Box flexDirection="column">
-        <Text color={PINK} wrap="clip">
+        <Text color={TONE.dim} wrap="clip">
           {'─'.repeat(width)}
         </Text>
-        {legendRows.map((row, index) => (
-          <Box key={`keys-${index}`} flexDirection="row" columnGap={2} height={1} overflow="hidden">
-            {row}
+        {/* In CODE every other letter and digit is armed to do nothing: the engine
+            gives an unarmed key to the prompt and takes the keyboard back there. */}
+        {mode === 'code' && (
+          <Box key="traps" width={0} height={0} overflow="hidden">
+            {[...'abcdefghijklmnopqrstuvwxyz0123456789']
+              .filter(key => !armedKeys.has(key))
+              .map(key => (
+                <Button key={`trap-${key}`} plain hotkey={key} onPress={() => undefined}>
+                  <Text> </Text>
+                </Button>
+              ))}
           </Box>
-        ))}
+        )}
+        {mode === 'normal' ? (
+          <Box key="keys" flexDirection="row" height={1} overflow="hidden">
+            <Button key="key-enter" plain onPress={enter}>
+              <Text wrap="truncate-end">
+                <Text color={TONE.brand}>alt+{CHORDS.enter.chord}</Text>
+                <Text color={TONE.dim}> entrar · </Text>
+                <Text color={TONE.brand}>
+                  alt+{CHORDS.changes.chord}-{CHORDS.deps.chord}
+                </Text>
+                <Text color={TONE.dim}> abas</Text>
+              </Text>
+            </Button>
+          </Box>
+        ) : (
+          <Box key="keys" flexDirection="row" height={1} overflow="hidden">
+            <Box flexDirection="row" columnGap={2} flexGrow={1} flexShrink={1} overflow="hidden">
+              {legendEntries.map(one => (
+                <Button key={`key-${one.id}`} plain hotkey={hk(one.hotkey)} onPress={one.press}>
+                  {keyText(one.hotkey, one.label)}
+                </Button>
+              ))}
+            </Box>
+            <Box flexShrink={0} marginLeft={1}>
+              <Button key="key-help" plain hotkey={hk('0')} onPress={() => patch($, { help: !chosen.help })}>
+                {keyText('0', showHelp ? 'fechar' : 'ajuda')}
+              </Button>
+            </Box>
+          </Box>
+        )}
       </Box>
     )
 
     const body = !state.isProject
       ? notProject
-      : chosen.tab === 'changes'
-        ? changesTab()
-        : chosen.tab === 'detail'
-          ? detailTab()
-          : chosen.tab === 'files'
-            ? filesTab()
-            : depsTab()
+      : showHelp
+        ? help
+        : tab === 'changes'
+          ? changesTab()
+          : tab === 'detail'
+            ? detailTab()
+            : tab === 'files'
+              ? filesTab()
+              : depsTab()
 
     if (e.props.placement === 'inline') {
       return (
