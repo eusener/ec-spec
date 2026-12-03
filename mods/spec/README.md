@@ -11,7 +11,7 @@ O nome técnico é `spec`, porque o Claude Code reserva o prefixo `claude-` para
 
 ## Cores
 
-O painel e a linha de status pintam só com os nomes de cor do tema do Claude Code (`claude`, `subtle`, `text`, `success`, `warning`, `error`) e os três acentos da faixa do project-glance (roxo para git, azul para dependências e links, âmbar para revisão e avisos), definidos em `hooks/ui-kit.ts`. Esse arquivo é uma cópia idêntica do que está em `claude-project-glance/hooks/ui-kit.ts`, e o `scripts/release.sh` confere a cópia antes de publicar. Trocar o tema do Claude Code repinta o painel na hora.
+O painel e a linha de status pintam só com os nomes de cor do tema do Claude Code (`claude`, `subtle`, `text`, `success`, `warning`, `error`) e os três acentos da faixa do project-glance (roxo para git, azul para dependências e links, âmbar para revisão e avisos), definidos em `hooks/ui-kit.ts`. Esse arquivo é uma cópia idêntica do que está em `claude-project-glance/mods/project-glance/hooks/ui-kit.ts`, e o `scripts/release.sh` confere a cópia antes de publicar. Trocar o tema do Claude Code repinta o painel na hora.
 
 O mod continua levando o tema do Omarchy ao Claude Code inteiro (`$.theme.set`), conferindo `theme.generation` a cada 2 segundos. Isso muda o tema global, não as cores fixas do painel.
 
