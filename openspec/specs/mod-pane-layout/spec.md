@@ -1,10 +1,10 @@
-# Spec Delta
+# mod-pane-layout Specification
 
 ## Purpose
 
 Define a linguagem visual e a distribuição das informações nos painéis do claude-ide e do claude-spec, alinhadas à faixa do project-glance, e como esses painéis comunicam estados vazios e erros.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Cores do glance
 Os painéis e as status lines dos mods SHALL pintar só com os nomes de cor do tema do Claude Code usados pelo glance (`claude`, `subtle`, `text`, `inverseText`, `success`, `warning`, `error`) e com os três acentos do glance (roxo `#c084fc`, azul `#60a5fa`, âmbar `#f59e0b`). Nenhuma cor lida do tema Omarchy MUST ser pintada direto num painel.
@@ -32,18 +32,18 @@ O cabeçalho de cada painel SHALL ocupar uma linha no formato da régua do glanc
 - **THEN** a primeira linha é `── claude-spec v<versão do plugin.json> ───…` seguida só do botão de atualizar
 
 ### Requirement: Abas numeradas
-A linha das abas SHALL mostrar cada aba com o número da sua posição e o rótulo (`1 Arquivos  2 Diffs  3 Trees  4 Git`; `1 Changes  2 Detalhe  3 Arquivos  4 Deps`). A aba ativa usa `inverseText` sobre `claude`. Nenhum `alt+` ou letra MUST aparecer nos rótulos das abas. Em CODE, quando as teclas `1`–`4` estão armadas, o próprio engine desenha o número como `1: ` antes do rótulo, e o painel não repete o número.
+A linha das abas SHALL mostrar cada aba com o número da sua posição e o rótulo (`1 Arquivos  2 Diffs  3 Trees  4 Git`; `1 Changes  2 Detalhe  3 Arquivos  4 Deps`). A aba ativa usa `inverseText` sobre `claude`. Nenhum atalho do prompt ou letra MUST aparecer nos rótulos das abas. Em CODE, quando as teclas `1`–`4` estão armadas, o próprio engine desenha o número como `1: ` antes do rótulo, e o painel não repete o número.
 
 #### Scenario: Aba Arquivos do spec
 - **WHEN** o painel do spec mostra a aba Arquivos
 - **THEN** a linha das abas mostra `3 Arquivos` em destaque (em CODE, `3: Arquivos`), sem o prefixo `a:`
 
 ### Requirement: Legenda contextual de uma linha
-O rodapé de cada painel SHALL ser uma régua `subtle` mais uma linha de teclas, sempre presa ao fim do painel. Em NORMAL, mostra o `alt+` de entrar no CODE e os das abas. Em CODE, mostra só as teclas que agem na aba e na linha atuais, as da aba primeiro, e termina com `0 ajuda`. O que não cabe na largura MUST ser cortado no fim, sem quebrar linha.
+O rodapé de cada painel SHALL ser uma régua `subtle` mais uma linha de teclas, sempre presa ao fim do painel. Em NORMAL, mostra o atalho de entrar no CODE e os das abas. Em CODE, mostra só as teclas que agem na aba e na linha atuais, as da aba primeiro, depois as comuns e `- recolher`, e termina com `0 ajuda` preso à direita. Uma tecla que não cabe na largura MUST sumir inteira, sem quebrar linha nem aparecer pela metade.
 
 #### Scenario: Legenda em NORMAL
 - **WHEN** o painel do ide está em NORMAL
-- **THEN** a linha de teclas é exatamente `alt+0 entrar · alt+1-4 abas` (no spec, `alt+9 entrar · alt+5-7 abas`)
+- **THEN** a linha de teclas é exatamente `ctrl+x 0 entrar · ctrl+x 1-4 abas` (no spec, `ctrl+x 9 entrar · ctrl+x 5-7 abas`)
 
 #### Scenario: Legenda em CODE na aba Git
 - **WHEN** o ide está em CODE na aba Git, com arquivos em stage
@@ -85,3 +85,21 @@ Todos os recursos que os painéis do ide e do spec oferecem antes desta mudança
 #### Scenario: Merge pelo cursor
 - **WHEN** a pessoa leva o cursor a um branch da lista de merge na aba Git e pressiona `l` duas vezes
 - **THEN** o branch é mesclado na branch atual, como antes
+
+### Requirement: Recolher o painel
+O cabeçalho de cada painel SHALL ter um `[-]` na ponta direita, e a tecla `-` em CODE MUST fazer o mesmo: fechar o painel, para a conversa ganhar a largura da doca.
+
+#### Scenario: Recolher pela tecla
+- **WHEN** o spec está em CODE na aba Detalhe e a pessoa pressiona `-`
+- **THEN** o painel fecha
+
+### Requirement: Linha do painel recolhido
+Enquanto o painel estiver recolhido (pelo `[-]`, pelo `-` ou pelo `/spec` ou `/sidebar`), a faixa acima do prompt SHALL mostrar uma linha `── claude-spec [+] ctrl+x 9 abre` (no ide, `── claude-ide [+] ctrl+x 0 abre`). Um clique nela ou o atalho reabre o painel em CODE na mesma aba, com o mesmo cursor e filtro. Com o painel aberto, a linha MUST NOT aparecer.
+
+#### Scenario: Linha depois de recolher
+- **WHEN** a pessoa recolhe o spec com `-`
+- **THEN** a faixa acima do prompt mostra `── claude-spec [+] ctrl+x 9 abre`
+
+#### Scenario: Reabrir pelo atalho
+- **WHEN** o spec está recolhido e a pessoa pressiona `ctrl+x 9`
+- **THEN** o painel volta em CODE na aba Detalhe e a linha de recolhido some

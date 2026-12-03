@@ -18,7 +18,7 @@ A aba Arquivos SHALL ser alcançável pelo botão da aba no cabeçalho, pelas li
 - **THEN** a aba atual não muda
 
 ### Requirement: Edição em curso protege a navegação
-Enquanto a edição rápida estiver aberta, trocar de change, de arquivo ou de aba SHALL ser recusado com um aviso para gravar ou cancelar antes, venha o pedido de uma tecla do CODE (`j`, `k`, `1`–`9`), de um `alt+` do prompt ou de um clique, e as teclas de letra do painel MUST NOT capturar o que a pessoa digita no campo. `esc` no campo devolve o teclado ao prompt sem fechar a edição: o texto fica e a navegação continua bloqueada até gravar ou cancelar.
+Enquanto a edição rápida estiver aberta, trocar de change, de arquivo ou de aba SHALL ser recusado com um aviso para gravar ou cancelar antes, venha o pedido de uma tecla do CODE (`j`, `k`, `1`–`9`), de um atalho `ctrl+x` do prompt ou de um clique, e as teclas de letra do painel MUST NOT capturar o que a pessoa digita no campo. `esc` no campo devolve o teclado ao prompt sem fechar a edição: o texto fica e a navegação continua bloqueada até gravar ou cancelar.
 
 #### Scenario: alt+k durante a edição
 - **WHEN** a pessoa está na edição rápida e pressiona alt+k, que o painel não usa mais
@@ -29,7 +29,7 @@ Enquanto a edição rápida estiver aberta, trocar de change, de arquivo ou de a
 - **THEN** `j` entra no texto do campo e a seleção não muda
 
 #### Scenario: Troca de aba durante a edição
-- **WHEN** a edição rápida está aberta, o foco fora do campo, e a pessoa pressiona `1` em CODE ou `alt+5` no prompt
+- **WHEN** a edição rápida está aberta, o foco fora do campo, e a pessoa pressiona `1` em CODE ou `ctrl+x 5` no prompt
 - **THEN** a aba não muda, o painel avisa para gravar ou cancelar e o campo continua com o texto digitado
 
 #### Scenario: esc na edição rápida

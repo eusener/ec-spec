@@ -239,3 +239,10 @@ Feitas com dois mods de sonda (`probea`, `probeb`), numa sessão real do Claude 
 - **(c)** Enter no `Input` (submit) seguido de `$.ui.focus` num Button mantém o painel focado, e as hotkeys continuam agindo. O campo se esvazia depois do submit.
 - **(d)** `$.session.id()` devolve o mesmo id nos dois plugins. `session.end` é emitido no `/exit`. O `/reload-plugins` executa o `session.start` de novo.
 - **1.3** Um Button dentro de uma `Box` com `width={1}` e `overflow="hidden"` continua armando a sua hotkey. Dois painéis de plugins diferentes com a mesma hotkey (`j`) não se anulam: age o painel focado.
+
+## Mudanças depois da implementação (2026-12-02)
+
+- **Atalhos `ctrl+x <dígito>` no lugar de `alt+<dígito>`**: o herdr-app captura `alt+1`–`9` para trocar de espaço antes de a tecla chegar ao Claude Code. Os pares viraram `ctrl+x 0`–`4` (ide) e `ctrl+x 5`–`7`, `ctrl+x 9` (spec); `install-keybindings.sh --prune` tira os `alt+` antigos.
+- **Aba escondida da doca**: um painel escondido não desenha Button, então o atalho não chegava a ele. Cada mod desenha na faixa acima do prompt um Button invisível com as mesmas ações; o do painel à mostra tem prioridade. O atalho traz o painel à frente em CODE (só um open com foco mostra uma aba escondida).
+- **Recolher (`[-]` / `-`)**: o Claude Code não estreita a doca a pedido do mod (uma largura guardada vence o `columns`), e a status line não aceita Button. Por isso recolher fecha o painel e deixa na faixa acima do prompt uma linha `── <mod> [+] ctrl+x <dígito> abre`, que reabre o painel no mesmo estado.
+- **Legenda**: uma tecla que não cabe some inteira (`flexWrap` numa linha de altura 1).

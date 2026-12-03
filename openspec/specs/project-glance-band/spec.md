@@ -1,10 +1,10 @@
-# Spec Delta
+# project-glance-band Specification
 
 ## Purpose
 
 Define o papel da faixa do project-glance no conjunto de mods: origem da paleta e dos ícones comuns, lugar único do estado do git do projeto e indicador de qual painel está em modo CODE.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Origem dos tokens comuns
 O project-glance SHALL manter o arquivo de tokens e ícones comuns (nomes de cor, os três acentos, glifos). O claude-ide e o claude-spec MUST levar cópias idênticas desse arquivo, e uma verificação no release de cada mod MUST falhar quando a cópia divergir da origem disponível na máquina.
@@ -28,7 +28,7 @@ A faixa do glance SHALL ser o único lugar que mostra branch, à frente/atrás e
 Enquanto um painel do claude-ide ou do claude-spec estiver em CODE, a primeira linha da faixa do glance SHALL mostrar um chip com o modo e o mod (`CODE · spec` ou `INSERT · spec`) na ponta direita, em `inverseText` sobre `claude`. Sem painel em CODE, o chip MUST sumir sem deixar espaço.
 
 #### Scenario: Entrar no CODE do spec
-- **WHEN** a pessoa pressiona `alt+9`
+- **WHEN** a pessoa pressiona `ctrl+x 9`
 - **THEN** a faixa do glance mostra `CODE · spec` em até 2 segundos e, depois de um `esc`, deixa de mostrar em até 2 segundos
 
 #### Scenario: Sessão anterior caiu em CODE
@@ -40,7 +40,7 @@ Enquanto um painel do claude-ide ou do claude-spec estiver em CODE, a primeira l
 - **THEN** o chip some em no máximo 60 segundos
 
 #### Scenario: Troca de painel
-- **WHEN** o spec está em CODE e a pessoa pressiona `alt+0`
+- **WHEN** o spec está em CODE e a pessoa pressiona `ctrl+x 0`
 - **THEN** o chip passa a mostrar `CODE · ide`
 
 ### Requirement: Faixa sem mods parceiros
