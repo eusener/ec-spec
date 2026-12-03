@@ -4,6 +4,11 @@ Painel lateral para o OpenSpec, nas cores da faixa do project-glance e com tecla
 
 O nome técnico é `spec`, porque o Claude Code reserva o prefixo `claude-` para plugins da Anthropic. O cabeçalho do painel mostra `claude-spec` e a versão do `plugin.json`.
 
+<p>
+  <img src="../../docs/screenshots/spec-normal.png" alt="NORMAL, aba Changes: a change em execução, a barra de tarefas e as ações" width="420">
+  <img src="../../docs/screenshots/spec-code-detail.png" alt="CODE, aba Detalhe: objetivo, tarefas e artefatos, com as teclas da aba no rodapé" width="420">
+</p>
+
 ## Cores
 
 O painel e a linha de status pintam só com os nomes de cor do tema do Claude Code (`claude`, `subtle`, `text`, `success`, `warning`, `error`) e os três acentos da faixa do project-glance (roxo para git, azul para dependências e links, âmbar para revisão e avisos), definidos em `hooks/ui-kit.ts`. Esse arquivo é uma cópia idêntica do que está em `claude-project-glance/hooks/ui-kit.ts`, e o `scripts/release.sh` confere a cópia antes de publicar. Trocar o tema do Claude Code repinta o painel na hora.
@@ -44,6 +49,14 @@ Ações (sempre sobre a change selecionada), pelo clique ou pela tecla em CODE:
 | reconciliar | `s` | depois de editar arquivos da change pelo painel, pede a skill `openspec-update-change` citando esses arquivos |
 | nova change | `n` ou `i` | vai ao campo; o texto vai para a skill `openspec-propose`, que agora começa pelo INTENT.md |
 
+A aba Deps mostra as dependências entre changes, a ordem sugerida e os artefatos da change escolhida:
+
+<img src="../../docs/screenshots/spec-code-deps.png" alt="Aba Deps em CODE" width="420">
+
+Recolhido, o painel vira uma linha acima do prompt, logo antes da faixa do glance:
+
+<img src="../../docs/screenshots/band-collapsed.png" alt="Painel recolhido numa linha acima do prompt" width="860">
+
 ## Teclado: NORMAL, CODE e INSERT
 
 O painel funciona como o vim:
@@ -82,6 +95,10 @@ A aba Arquivos não tem `ctrl+x`: abra pelo `3` em CODE, pelo clique na aba ou p
 | `x` `v` `y` `z` `s` | executar, revisar, validar, arquivar, reconciliar (veja as Ações) |
 
 O rodapé mostra só as teclas que agem na aba e na linha atuais.
+
+A ajuda (`0`) junta as teclas comuns, as da aba e as do prompt:
+
+<img src="../../docs/screenshots/spec-help.png" alt="Ajuda do claude-spec" width="420">
 
 ## Atalhos
 

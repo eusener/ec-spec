@@ -1,6 +1,11 @@
 # claude-spec
 
-Mod do Claude Code para trabalhar com OpenSpec: um painel nas cores do tema do Omarchy com as changes em execução, as tarefas e as dependências, e uma extensão das skills `openspec-*` que acrescenta o `INTENT.md` e a revisão elephant-goldfish. Detalhes em [mods/spec/README.md](mods/spec/README.md).
+Mod do Claude Code para trabalhar com OpenSpec: um painel nas cores da faixa do [project-glance](https://github.com/eusener/claude-project-glance), com teclado modal no estilo vim, que mostra as changes em execução, as tarefas e as dependências, e uma extensão das skills `openspec-*` que acrescenta o `INTENT.md` e a revisão elephant-goldfish. Detalhes em [mods/spec/README.md](mods/spec/README.md).
+
+<p>
+  <img src="docs/screenshots/spec-normal.png" alt="Painel do claude-spec em NORMAL, aba Changes" width="420">
+  <img src="docs/screenshots/spec-code-detail.png" alt="Painel do claude-spec em CODE, aba Detalhe" width="420">
+</p>
 
 ## Instalar em outra máquina
 
