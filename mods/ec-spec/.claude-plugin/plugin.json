@@ -1,6 +1,10 @@
 {
   "name": "ec-spec",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Painel neon do OpenSpec (changes em execução, tarefas, dependências) e extensão das skills openspec com INTENT.md e revisão elephant-goldfish.",
+  "author": {
+    "name": "Eusener Castilho"
+  },
+  "license": "Apache-2.0",
   "types": "./types/index.d.ts"
 }
