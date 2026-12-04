@@ -69,3 +69,7 @@ claude plugin marketplace remove claude-spec
 ```
 
 Depois rode `/reload-plugins`. O comando passa a ser `/ec-spec` e as skills, `ec-spec:intent` e `ec-spec:review`.
+
+## Licença
+
+Distribuído sob a [Apache License 2.0](LICENSE). Copyright 2026 Eusener Castilho. Veja também o [NOTICE](NOTICE).
