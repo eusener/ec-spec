@@ -32,6 +32,47 @@ Mod do Claude Code para trabalhar com OpenSpec: um painel nas cores comuns aos m
 
 Requisitos: o CLI `openspec` no PATH e uma Nerd Font no terminal. Nenhum outro mod é necessário: o ec-spec funciona sozinho ou ao lado do [ec-ide](https://github.com/eusener/ec-ide).
 
+## Uso
+
+Em um projeto que já usa o OpenSpec (tem a pasta `openspec/`), o painel abre sozinho quando o terminal tem 144 colunas ou mais. Em qualquer largura, `/ec-spec` abre ou fecha.
+
+### Atalhos a partir do prompt
+
+Precisam ser instalados pelo script (passo 3 de [Instalar em outra máquina](#instalar-em-outra-máquina)), que usa o `jq`. Sem eles, dê o teclado ao painel com `ctrl+x tab` ou com um clique.
+
+| Tecla | Faz |
+| --- | --- |
+| `ctrl+x 9` | abre o painel, se fechado, e dá o teclado a ele |
+| `ctrl+x 5` | aba Changes |
+| `ctrl+x 6` | aba Detalhe |
+| `ctrl+x 7` | aba Deps |
+
+### Teclas com o painel em foco
+
+Já vêm no plugin, sem instalar nada. O rodapé do painel mostra as que valem na aba e na linha atuais.
+
+| Tecla | Faz |
+| --- | --- |
+| `j` / `k` | desce / sobe o cursor |
+| `l` / `h` | entra na linha / volta um nível |
+| `g` | primeira linha; na primeira, vai à última |
+| `1`–`4` | abas Changes, Detalhe, Arquivos e Deps |
+| `x` | executa a change selecionada |
+| `v` | revisa (elephant-goldfish) |
+| `y` | valida |
+| `z` | arquiva (pede um segundo `z`) |
+| `s` | reconcilia os artefatos depois de uma edição pelo painel |
+| `n` | nova change (abas Changes e Detalhe) |
+| `f` | filtra a lista (aba Changes) |
+| `i` | nova change (aba Changes) ou editar aqui (arquivo aberto) |
+| `e` | abre no Helix (arquivo aberto) |
+| `r` | atualiza |
+| `0` | ajuda |
+| `-` | recolhe o painel |
+| `esc` | devolve o teclado ao prompt |
+
+Os detalhes de cada aba e ação estão no [README do mod](mods/ec-spec/README.md).
+
 ## Atualizar
 
 Na máquina onde o mod é editado (os arquivos ficam em `mods/ec-spec/`):
