@@ -102,7 +102,7 @@ A ajuda (`0`) junta as teclas comuns, as da aba e as do prompt:
 
 ## Atalhos
 
-Rode `scripts/install-keybindings.sh` na raiz do repositório. Ele junta os quatro `ctrl+x` de `keybindings.example.json` (`ctrl+x 5`, `ctrl+x 6`, `ctrl+x 7` e `ctrl+x 9`) ao `~/.claude/keybindings.json` sem apagar os que já existem, e avisa sem sobrescrever se uma dessas teclas já faz outra coisa.
+Rode `/ec-spec install-keys` no prompt (ou `scripts/install-keybindings.sh` na raiz do repositório). Os dois juntam os quatro `ctrl+x` de `keybindings.example.json` (`ctrl+x 5`, `ctrl+x 6`, `ctrl+x 7` e `ctrl+x 9`) ao `~/.claude/keybindings.json` sem apagar os que já existem, e avisam sem sobrescrever se uma dessas teclas já faz outra coisa.
 
 **Por que `ctrl+x` e não `alt+<dígito>`** (desde a 0.6.0 do spec e a 0.5.0 do ide): apps que envolvem o terminal, como o herdr-app, usam `alt+<dígito>` para trocar de espaço e capturam a tecla antes do Claude Code. Quem tinha os `alt+` antigos tira com `scripts/install-keybindings.sh --prune` e roda o script de novo para juntar os `ctrl+x`.
 

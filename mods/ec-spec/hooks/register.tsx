@@ -13,6 +13,7 @@ import type {
   Task,
   View,
 } from '../types'
+import { mergeKeybindings } from './keys.js'
 import { NEON_THEME, currentGeneration, loadTheme, lookOf } from './omarchy-theme.js'
 import {
   ICON as KIT_ICON,
@@ -137,6 +138,46 @@ export const CHORDS = {
   deps: { chord: '7', action: 'settings:sortByTokens' },
   enter: { chord: '9', action: 'modelPicker:increaseEffort' },
 } as const
+
+/** `/ec-spec install-keys`: adds the chords to the person's keybindings.json and says what it did. */
+const installKeys = async ($: Engine): Promise<string> => {
+  const configDir = await $.env.get('CLAUDE_CONFIG_DIR')
+  const home = await $.env.get('HOME')
+
+  if (!configDir && !home) {
+    return 'Atalhos não instalados: HOME e CLAUDE_CONFIG_DIR não estão definidos.'
+  }
+  const target = `${configDir || `${home}/.claude`}/keybindings.json`
+  const wanted = Object.fromEntries(
+    Object.values(CHORDS).map(({ chord, action }) => [`ctrl+x ${chord}`, action]),
+  )
+
+  try {
+    // Not readText: a file that is there but cannot be read must not be written over.
+    const current = (await $.fs.exists(target)) ? await $.fs.read(target) : undefined
+    const merged = mergeKeybindings(current, wanted)
+
+    if (merged.kind === 'invalid') {
+      return `Atalhos não instalados: ${target} não é um keybindings.json válido. Nada foi gravado.`
+    }
+    const told = merged.kept.map(
+      ({ key, has }) => `${key} já faz ${String(has)}: mantido (o do ec-spec fica sem tecla).`,
+    )
+
+    if (merged.text === undefined) {
+      return [`Nada a instalar em ${target}.`, ...told].join('\n')
+    }
+    if (current !== undefined) {
+      await $.fs.write(`${target}.bak`, current)
+    }
+    await $.fs.write(target, merged.text)
+    const backup = current === undefined ? '' : ` (cópia anterior em ${target}.bak)`
+
+    return [`Atalhos instalados em ${target}${backup}: ${merged.added.join(', ')}.`, ...told].join('\n')
+  } catch (error) {
+    return `Atalhos não instalados: ${String(error)}`
+  }
+}
 
 // ── Skill extension ─────────────────────────────────────────────────────────
 
@@ -916,6 +957,7 @@ export const register: Register = on => {
     await $.command.register({
       name: 'ec-spec',
       description: 'Abre ou fecha o painel do OpenSpec (changes, tarefas, dependências)',
+      argumentHint: '[install-keys]',
     })
 
     // Desktop and mobile paint the look; the terminal gets the theme's colors
@@ -969,7 +1011,10 @@ export const register: Register = on => {
     return moved
   }).catch(($, e, next) => next(e))
 
-  on('command.run', { command: 'ec-spec' }, async $ => {
+  on('command.run', { command: 'ec-spec' }, async ($, e) => {
+    if (e.args.trim() === 'install-keys') {
+      return { text: await installKeys($) }
+    }
     const isOpen = (await $.ui.panes()).some(pane => pane.id === PANE)
 
     if (isOpen) {

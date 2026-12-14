@@ -22,11 +22,10 @@ Mod do Claude Code para trabalhar com OpenSpec: um painel nas cores comuns aos m
    claude plugin install ec-spec --marketplace eusener/ec-spec
    ```
 
-3. Atalhos `ctrl+x 9` (entrar no painel) e `ctrl+x 5`–`7` (abas): clone o repositório e rode o script, que junta os bindings ao `~/.claude/keybindings.json` sem apagar os existentes. Quem vem de uma versão anterior à 0.4.0 tira os atalhos antigos com `--prune`:
+3. Atalhos `ctrl+x 9` (entrar no painel) e `ctrl+x 5`–`7` (abas): numa sessão do Claude Code, rode `/ec-spec install-keys`. O comando junta os atalhos ao `~/.claude/keybindings.json` sem sobrescrever os existentes e guarda uma cópia em `.bak`. Quem vem de uma versão anterior à 0.4.0 tira os atalhos antigos com o script, que precisa do repositório clonado e do `jq`:
 
    ```
    git clone https://github.com/eusener/ec-spec.git ~/Projects/claude-mods/ec-spec
-   ~/Projects/claude-mods/ec-spec/scripts/install-keybindings.sh
    ~/Projects/claude-mods/ec-spec/scripts/install-keybindings.sh ec-spec --prune
    ```
 
