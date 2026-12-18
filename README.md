@@ -1,5 +1,7 @@
 # ec-spec
 
+> **Obsoleto.** O `ec-spec` foi substituído pelo **ec-studio** ([eusener/ec-studio-claude](https://github.com/eusener/ec-studio-claude)), que junta o ec-ide e o ec-spec num painel só. Para migrar, clone o ec-studio-claude e rode `scripts/update.sh --migrate`: ele instala o ec-studio, desinstala o ec-ide e o ec-spec e ajusta os atalhos. Este repositório não recebe mais mudanças.
+
 Mod do Claude Code para trabalhar com OpenSpec: um painel nas cores comuns aos mods, com teclado modal no estilo vim, que mostra as changes em execução, as tarefas e as dependências, e uma extensão das skills `openspec-*` que acrescenta o `INTENT.md` e a revisão elephant-goldfish. Detalhes em [mods/ec-spec/README.md](mods/ec-spec/README.md).
 
 <p>
